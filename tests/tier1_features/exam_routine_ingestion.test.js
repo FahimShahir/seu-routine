@@ -425,4 +425,54 @@ describe('Tier 1: Feature 10 - Final Exam Routine Ingestion & Countdowns', () =>
     expect(app.query('#homeNextExamCard').style.display).toBe('block');
     expect(app.query('#homeNextExamCountdown').textContent).toBe('Done');
   });
+
+  it('10.14 should parse combined Date & Time columns and Slot-Matrix XLSX exam grids accurately', () => {
+    const XLSX = require('../../libs/xlsx.full.min.js');
+    const registered = app.getActiveSemester().courses;
+
+    const wb = XLSX.utils.book_new();
+    // Sheet 1: Combined "Date & Time" column
+    const ws1 = XLSX.utils.aoa_to_sheet([
+      ['Course Code', 'Section', 'Date & Time', 'Room'],
+      ['EEE447', '1', '17/01/2027 10:00 AM - 12:00 PM', 'PC-422']
+    ]);
+    // Sheet 2: Slot-Matrix grid (dates as rows, time slots as columns)
+    const ws2 = XLSX.utils.aoa_to_sheet([
+      ['Exam Date', 'Day', '09:00 AM - 11:00 AM', '02:00 PM - 04:00 PM'],
+      ['19/01/2027', 'Tue', 'EEE442.2 (PC-211)', 'EEE401.1 (PC-417)\nEEE447.2 (PC-423)']
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws1, 'Combined');
+    XLSX.utils.book_append_sheet(wb, ws2, 'Matrix');
+
+    const bytes = Array.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+    const parsed = app.eval(`
+      ExamParser.parseXlsx(new Uint8Array(${JSON.stringify(bytes)}).buffer, ${JSON.stringify(registered)})
+    `);
+
+    const e447 = parsed.find(e => e.baseCode === 'EEE447' && e.section === '1');
+    const e442 = parsed.find(e => e.baseCode === 'EEE442' && e.section === '2');
+    const e401 = parsed.find(e => e.baseCode === 'EEE401' && e.section === '1');
+    const e447Diff = parsed.find(e => e.baseCode === 'EEE447' && e.section === '2');
+
+    expect(e447).toBeDefined();
+    expect(e447.date).toBe('2027-01-17');
+    expect(e447.startTime).toBe('10:00');
+    expect(e447.isMatched).toBe(true);
+
+    expect(e442).toBeDefined();
+    expect(e442.date).toBe('2027-01-19');
+    expect(e442.startTime).toBe('09:00');
+    expect(e442.room).toBe('PC-211');
+    expect(e442.isMatched).toBe(true);
+
+    expect(e401).toBeDefined();
+    expect(e401.date).toBe('2027-01-19');
+    expect(e401.startTime).toBe('14:00');
+    expect(e401.room).toBe('PC-417');
+    expect(e401.isMatched).toBe(true);
+
+    expect(e447Diff).toBeDefined();
+    expect(e447Diff.isMatched).toBe(false);
+    expect(e447Diff.sameCourseDiffSec).toBe(true);
+  });
 });

@@ -2199,7 +2199,68 @@
         const endMilestone = normalizedMilestones.find(m => /^final examination/i.test(m.title)) || normalizedMilestones[normalizedMilestones.length - 1];
 
         const startDate = startMilestone ? startMilestone.startDate : '2026-10-25';
-        const endDate = endMilestone ? (endMilestone.endDate || endMilestone.startDate) : '2027-01-24';
+        const calendarEndDate = endMilestone ? (endMilestone.endDate || endMilestone.startDate) : '2027-01-24';
+        let endDate = calendarEndDate;
+        let examRoutineSynced = false;
+
+        // Dynamically integrate uploaded Exam Routine dates (Final & Midterm) when present
+        const uploadedExams = (typeof ExamManager !== 'undefined' && typeof ExamManager.getAll === 'function')
+          ? ExamManager.getAll()
+          : [];
+
+        if (uploadedExams.length > 0) {
+          const calEndLimit = new Date(new Date(calendarEndDate + 'T00:00:00').getTime() + 45 * 86400000);
+          const calStartDt = new Date(startDate + 'T00:00:00');
+          const midCalStart = new Date(calStartDt.getTime() + 14 * 86400000);
+
+          const validExams = uploadedExams
+            .map(ex => {
+              const d = normalizeExamDateStr(ex.date || ex.examDate);
+              if (!d) return null;
+              const dt = new Date(d + 'T00:00:00');
+              if (isNaN(dt.getTime()) || dt < calStartDt || dt > calEndLimit) return null;
+              return { ...ex, normDate: d, dt };
+            })
+            .filter(Boolean)
+            .sort((a, b) => a.dt - b.dt);
+
+          if (validExams.length > 0) {
+            const finals = validExams.filter(ex => !/mid/i.test(ex.type || ex.examType || '') && ex.dt >= midCalStart);
+            const midterms = validExams.filter(ex => /mid/i.test(ex.type || ex.examType || ''));
+
+            if (midterms.length > 0) {
+              const mFirst = midterms[0].normDate;
+              const mLast = midterms[midterms.length - 1].normDate;
+              const midM = normalizedMilestones.find(m => /midterm/i.test(m.title));
+              if (midM) {
+                midM.startDate = mFirst;
+                midM.endDate = mLast;
+                midM.title = 'Midterm Examination (Routine Synced)';
+              }
+              examRoutineSynced = true;
+            }
+
+            if (finals.length > 0) {
+              const fFirst = finals[0].normDate;
+              const fLast = finals[finals.length - 1].normDate;
+              endDate = fLast;
+              const finM = normalizedMilestones.find(m => /^final examination/i.test(m.title));
+              if (finM) {
+                finM.startDate = fFirst;
+                finM.endDate = fLast;
+                finM.title = 'Final Examination (Routine Synced)';
+              } else {
+                normalizedMilestones.push({
+                  title: 'Final Examination (Routine Synced)',
+                  startDate: fFirst,
+                  endDate: fLast,
+                  type: 'exam'
+                });
+              }
+              examRoutineSynced = true;
+            }
+          }
+        }
 
         const sDate = new Date(startDate + 'T00:00:00');
         const eDate = new Date(endDate + 'T00:00:00');
@@ -2257,6 +2318,8 @@
           system: curSys,
           startDate,
           endDate,
+          calendarEndDate,
+          examRoutineSynced,
           totalDays,
           elapsedDays,
           remainingDays,
@@ -3151,7 +3214,7 @@
           for (let r = 0; r < limit; r++) {
             const row = grid[r];
             const map = {
-              codeIdx: -1, secIdx: -1, titleIdx: -1, dateIdx: -1,
+              codeIdx: -1, secIdx: -1, titleIdx: -1, dateIdx: -1, dateTimeIdx: -1,
               dayIdx: -1, timeIdx: -1, startIdx: -1, endIdx: -1,
               roomIdx: -1, typeIdx: -1
             };
@@ -3167,6 +3230,8 @@
                 map.secIdx = c; score += 3;
               } else if (map.titleIdx === -1 && /^(?:course\s*title|course\s*name|title|subject(?:\s*name)?)$/.test(h)) {
                 map.titleIdx = c; score += 2;
+              } else if (map.dateTimeIdx === -1 && /^(?:(?:exam\s*)?date\s*(?:&|and|\/)\s*time(?:\s*slot)?|exam\s*schedule)$/.test(h)) {
+                map.dateTimeIdx = c; score += 3;
               } else if (map.dateIdx === -1 && /^(?:exam\s*date(?:\s*[&\/]\s*day)?|date(?:\s*of\s*exam|\s*[&\/]\s*day|\s*\(.*\))?|day\s*[&\/]\s*date)$/.test(h)) {
                 map.dateIdx = c; score += 3;
               } else if (map.dayIdx === -1 && /^(?:day|exam\s*day|week\s*day)$/.test(h)) {
@@ -3194,6 +3259,31 @@
           }
 
           return { headerRowIdx: bestIdx, colMap: bestMap };
+        };
+
+        const detectMatrixHeader = (grid) => {
+          const limit = Math.min(grid.length, 20);
+          for (let r = 0; r < limit; r++) {
+            const colTimes = {};
+            const colDates = {};
+            let hitCount = 0;
+            grid[r].forEach((cell, c) => {
+              const tr = parseExamTimeRange(cell.text, '', '');
+              if (tr.matched) {
+                colTimes[c] = tr;
+                hitCount++;
+              }
+              const cd = cell.dateStr || normalizeExamDateStr(cell.text);
+              if (cd) {
+                colDates[c] = cd;
+                if (!tr.matched) hitCount++;
+              }
+            });
+            if (hitCount >= 2) {
+              return { matrixRowIdx: r, colTimes, colDates };
+            }
+          }
+          return null;
         };
 
         wb.SheetNames.forEach(sheetName => {
@@ -3275,16 +3365,27 @@
                 continue;
               }
 
-              // Resolve date
+              // Resolve date (explicit date col -> combined dateTime col -> row cell scan -> lastDate)
               let rowDate = null;
               if (colMap.dateIdx >= 0) {
                 const dc = row[colMap.dateIdx];
-                rowDate = dc.dateStr || normalizeExamDateStr(dc.text);
+                rowDate = dc.dateStr || (typeof dc.raw === 'number' && dc.raw >= 25000 && dc.raw <= 90000 ? normalizeExamDateStr(dc.raw) : null) || normalizeExamDateStr(dc.text);
+              }
+              if (!rowDate && colMap.dateTimeIdx >= 0) {
+                const dtc = row[colMap.dateTimeIdx];
+                rowDate = dtc.dateStr || (typeof dtc.raw === 'number' && dtc.raw >= 25000 && dtc.raw <= 90000 ? normalizeExamDateStr(dtc.raw) : null) || normalizeExamDateStr(dtc.text);
+              }
+              if (!rowDate) {
+                for (let ci = 0; ci < row.length; ci++) {
+                  if (ci === colMap.codeIdx || ci === colMap.secIdx || ci === colMap.roomIdx || ci === colMap.titleIdx) continue;
+                  const cand = row[ci].dateStr || normalizeExamDateStr(row[ci].text);
+                  if (cand) { rowDate = cand; break; }
+                }
               }
               if (rowDate) lastDate = rowDate;
               else rowDate = lastDate || '2027-01-17';
 
-              // Resolve time
+              // Resolve time (explicit start/end -> time col -> combined dateTime col -> row cell scan)
               let startTime = lastStart;
               let endTime = lastEnd;
               let foundTime = false;
@@ -3298,19 +3399,33 @@
                 endTime = ec.timeStr || parseExamTimeTo24(ec.text, lastEnd);
                 foundTime = true;
               }
-              if (!foundTime && colMap.timeIdx >= 0 && row[colMap.timeIdx].text) {
-                const tc = row[colMap.timeIdx];
-                if (tc.timeStr) {
-                  startTime = tc.timeStr;
+              const timeSourceCol = (!foundTime && colMap.timeIdx >= 0 && row[colMap.timeIdx].text)
+                ? row[colMap.timeIdx]
+                : ((!foundTime && colMap.dateTimeIdx >= 0 && row[colMap.dateTimeIdx].text) ? row[colMap.dateTimeIdx] : null);
+              if (timeSourceCol) {
+                if (timeSourceCol.timeStr) {
+                  startTime = timeSourceCol.timeStr;
                   const [sh, sm] = startTime.split(':').map(Number);
                   endTime = `${String((sh + 2) % 24).padStart(2, '0')}:${String(sm).padStart(2, '0')}`;
                   foundTime = true;
                 } else {
-                  const tr = parseExamTimeRange(tc.text, lastStart, lastEnd);
+                  const tr = parseExamTimeRange(timeSourceCol.text, lastStart, lastEnd);
                   if (tr.matched) {
                     startTime = tr.startTime;
                     endTime = tr.endTime;
                     foundTime = true;
+                  }
+                }
+              }
+              if (!foundTime) {
+                for (let ci = 0; ci < row.length; ci++) {
+                  if (ci === colMap.codeIdx || ci === colMap.secIdx || ci === colMap.roomIdx) continue;
+                  const tr = parseExamTimeRange(row[ci].text, lastStart, lastEnd);
+                  if (tr.matched) {
+                    startTime = tr.startTime;
+                    endTime = tr.endTime;
+                    foundTime = true;
+                    break;
                   }
                 }
               }
@@ -3339,13 +3454,62 @@
               });
             }
           } else {
-            // Headerless or banner-text sheet fallback
-            const textLines = grid
-              .map(row => row.map(c => c.text).filter(Boolean).join('\t'))
-              .filter(Boolean)
-              .join('\n');
-            const fallbackParsed = this.parseText(textLines, courses);
-            allResults.push(...fallbackParsed);
+            const matrixInfo = detectMatrixHeader(grid);
+            if (matrixInfo) {
+              let lastRowDate = sheetNameDate || '2027-01-17';
+              let lastRowTime = { startTime: '10:00', endTime: '12:00' };
+              const roomInCellRegex = /(?:Room\s*#?\s*:?\s*|PC\s*[\-\:]?\s*|Lab\s*[\-\:]?\s*|Audi(?:torium)?\s*[\-\:]?\s*)([A-Za-z0-9\-]+)/i;
+
+              for (let r = matrixInfo.matrixRowIdx + 1; r < grid.length; r++) {
+                const row = grid[r];
+                // Inspect row header columns (columns before slot/date columns) for date/time
+                row.forEach((cell, c) => {
+                  if (matrixInfo.colTimes[c] || matrixInfo.colDates[c]) return;
+                  const rd = cell.dateStr || normalizeExamDateStr(cell.text);
+                  if (rd) lastRowDate = rd;
+                  const rt = parseExamTimeRange(cell.text, '', '');
+                  if (rt.matched) lastRowTime = rt;
+                });
+
+                row.forEach((cell, c) => {
+                  const colTime = matrixInfo.colTimes[c];
+                  const colDate = matrixInfo.colDates[c];
+                  if (!colTime && !colDate) return;
+                  if (!cell.text) return;
+
+                  const cellDate = colDate || lastRowDate;
+                  const cellTime = colTime || lastRowTime;
+                  const cellSegments = cell.text.split(/\r?\n|;/).map(s => s.trim()).filter(Boolean);
+
+                  cellSegments.forEach(seg => {
+                    const rm = seg.match(roomInCellRegex);
+                    const segRoom = rm ? (rm[0].toUpperCase().startsWith('PC') ? rm[0].toUpperCase().replace(/\s+/, '-') : rm[1].toUpperCase()) : 'PC-422';
+                    const segClean = rm ? seg.replace(rm[0], ' ') : seg;
+                    const extracted = this.extractCourseAndSections(segClean);
+                    extracted.forEach(item => {
+                      allResults.push(this.buildExamEntry({
+                        baseCode: item.baseCode,
+                        parsedSections: item.sections,
+                        date: cellDate,
+                        startTime: cellTime.startTime,
+                        endTime: cellTime.endTime,
+                        room: segRoom,
+                        type: sheetDefaultType,
+                        registeredCourses: courses
+                      }));
+                    });
+                  });
+                });
+              }
+            } else {
+              // Headerless or banner-text sheet fallback
+              const textLines = grid
+                .map(row => row.map(c => c.text).filter(Boolean).join('\t'))
+                .filter(Boolean)
+                .join('\n');
+              const fallbackParsed = this.parseText(textLines, courses);
+              allResults.push(...fallbackParsed);
+            }
           }
         });
 
@@ -4359,7 +4523,10 @@
       const cdEl = document.getElementById('semMilestoneCountdown');
 
       if (titleEl) titleEl.textContent = progress.semester || 'Academic Progress';
-      if (systemEl) systemEl.textContent = progress.system === 'biSemester' ? 'Bi-Semester' : 'Tri-Semester';
+      if (systemEl) {
+        const sysName = progress.system === 'biSemester' ? 'Bi-Semester' : 'Tri-Semester';
+        systemEl.textContent = progress.examRoutineSynced ? `${sysName} • Exam Synced` : sysName;
+      }
       if (statusEl) {
         statusEl.textContent = progress.status;
         if (progress.status === 'Completed') {
@@ -4375,8 +4542,16 @@
       if (metaEl) metaEl.textContent = `Day ${progress.elapsedDays} of ${progress.totalDays} • ${progress.remainingDays} days left`;
       if (barEl) barEl.style.width = `${Math.min(100, Math.max(0, progress.progressPercentage))}%`;
 
+      const nextUploadedExam = (typeof ExamManager !== 'undefined' && typeof ExamManager.getNextExam === 'function')
+        ? ExamManager.getNextExam(now)
+        : null;
+
       if (nextMEl) {
-        if (progress.currentMilestone) {
+        if (nextUploadedExam) {
+          const nex = nextUploadedExam.exam || nextUploadedExam;
+          const nexStart = formatTime(parseExamTimeTo24(nex.startTime || nex.start || '10:00'));
+          nextMEl.textContent = `🏛️ Next Exam: ${nex.courseCode || nex.code} (${nextUploadedExam.dateFormatted} • ${nexStart})`;
+        } else if (progress.currentMilestone) {
           nextMEl.textContent = `🎯 Active: ${progress.currentMilestone.title}`;
         } else if (progress.nextMilestone) {
           nextMEl.textContent = `🎯 Next: ${progress.nextMilestone.title}`;
@@ -4386,7 +4561,9 @@
       }
 
       if (cdEl) {
-        cdEl.textContent = progress.nextMilestoneCountdown || '--';
+        cdEl.textContent = nextUploadedExam
+          ? (nextUploadedExam.isOngoing ? 'LIVE' : nextUploadedExam.countdownShort)
+          : (progress.nextMilestoneCountdown || '--');
       }
     }
 

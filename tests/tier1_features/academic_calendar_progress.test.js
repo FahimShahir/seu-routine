@@ -147,4 +147,29 @@ describe('Tier 1: Feature 9 - Dynamic Academic Calendar Progress', () => {
     expect(bi.totalDays).toBeGreaterThan(tri.totalDays);
     expect(bi.progressPercentage).toBeGreaterThan(tri.progressPercentage);
   });
+
+  it('9.8 should dynamically adjust semester endDate and widget milestone from uploaded Final Exam Routine', () => {
+    // Baseline before exam routine: calendar endDate is 2027-01-24
+    const base = app.eval("CalendarManager.getSemesterProgress(new Date('2026-12-06T12:00:00'), 'Fall 2026', 'triSemester')");
+    expect(base.endDate).toBe('2027-01-24');
+    expect(base.examRoutineSynced).toBe(false);
+
+    // Upload Final Exam Routine ending 2027-01-29 (later than calendar 2027-01-24)
+    app.eval(`
+      ExamManager.saveSchedule([
+        { courseCode: 'EEE447.1', courseTitle: 'Nano Electronic Devices', date: '2027-01-20', startTime: '10:00', endTime: '12:00', room: 'PC-422', type: 'Final' },
+        { courseCode: 'EEE401.1', courseTitle: 'VLSI I', date: '2027-01-29', startTime: '14:00', endTime: '16:00', room: 'PC-417', type: 'Final' }
+      ]);
+      renderSemesterProgressWidget(new Date('2026-12-06T12:00:00'));
+    `);
+
+    const synced = app.eval("CalendarManager.getSemesterProgress(new Date('2026-12-06T12:00:00'), 'Fall 2026', 'triSemester')");
+    expect(synced.examRoutineSynced).toBe(true);
+    expect(synced.endDate).toBe('2027-01-29');
+    expect(synced.totalDays).toBeGreaterThan(base.totalDays);
+
+    expect(app.query('#semProgressSystemBadge').textContent).toContain('Exam Synced');
+    expect(app.query('#semNextMilestone').textContent).toContain('EEE447.1');
+    expect(app.query('#semNextMilestone').textContent).toContain('Jan 20');
+  });
 });
