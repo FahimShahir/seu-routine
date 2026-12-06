@@ -475,4 +475,37 @@ describe('Tier 1: Feature 10 - Final Exam Routine Ingestion & Countdowns', () =>
     expect(e447Diff.isMatched).toBe(false);
     expect(e447Diff.sameCourseDiffSec).toBe(true);
   });
+
+  it('10.15 should ignore SL/Slot/Fall/Room strings as dates and parse XLSX with SL column & Excel Date cells accurately', () => {
+    const XLSX = require('../../libs/xlsx.full.min.js');
+    const registered = app.getActiveSemester().courses;
+
+    // Must return null for non-date tokens that V8 Date.parse falsely accepts
+    ['1', '2', 'SL 1', 'Slot 1', 'Fall 2026', 'Day 1', 'PC-408'].forEach(tok => {
+      expect(app.eval(`normalizeExamDateStr(${JSON.stringify(tok)})`)).toBe(null);
+    });
+
+    // Also "Smart Grid" containing "mar" must not block date detection on the same text line
+    const smartParsed = app.eval(`ExamParser.parseText("EEE447.1 (Smart Grid & Nano) 22/01/2027 10:00 AM - 12:00 PM Room PC-422", ${JSON.stringify(registered)})`);
+    expect(smartParsed.length).toBe(1);
+    expect(smartParsed[0].date).toBe('2027-01-22');
+
+    // Excel sheet with SL column (1, 2) + Fall 2026 banner + real Date object (new Date(2027, 0, 20))
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['SOUTHEAST UNIVERSITY — Fall 2026'],
+      ['Day 1 Schedule'],
+      ['SL', 'Course Code', 'Course Title', 'Section', 'Exam Date', 'Time Slot', 'Room'],
+      [1, 'EEE447', 'Nano Electronic Devices', '1', new Date(2027, 0, 20), '10:00 AM - 12:00 PM', 'PC-422'],
+      [2, 'EEE401', 'VLSI I', '1', new Date(2027, 0, 25), '02:00 PM - 04:00 PM', 'PC-417']
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws, 'Day 1');
+
+    const bytes = Array.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+    const parsed = app.eval(`ExamParser.parseXlsx(new Uint8Array(${JSON.stringify(bytes)}).buffer, ${JSON.stringify(registered)})`);
+
+    expect(parsed.length).toBe(2);
+    expect(parsed[0].date).toBe('2027-01-20');
+    expect(parsed[1].date).toBe('2027-01-25');
+  });
 });

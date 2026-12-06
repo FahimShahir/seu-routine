@@ -2694,10 +2694,14 @@
         return null;
       }
       if (raw instanceof Date && !isNaN(raw.getTime())) {
-        return `${raw.getFullYear()}-${String(raw.getMonth() + 1).padStart(2, '0')}-${String(raw.getDate()).padStart(2, '0')}`;
+        const y = raw.getFullYear();
+        if (y < 2000 || y > 2100) return null;
+        return `${y}-${String(raw.getMonth() + 1).padStart(2, '0')}-${String(raw.getDate()).padStart(2, '0')}`;
       }
       if (typeof raw !== 'string') return null;
-      const trimmed = raw.trim();
+      // Convert Bengali digits (০-৯) to ASCII 0-9 if present
+      const bnDigits = '\u09E6\u09E7\u09E8\u09E9\u09EA\u09EB\u09EC\u09ED\u09EE\u09EF';
+      const trimmed = raw.trim().replace(/[\u09E6-\u09EF]/g, ch => String(bnDigits.indexOf(ch)));
       if (!trimmed) return null;
       if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
 
@@ -2713,7 +2717,7 @@
       };
 
       // DD-MMM-YYYY or DD MMM YYYY (e.g. 17-Jan-2027, 17 Jan 27, or 17-Jan)
-      const dmyMonth = cleaned.match(/(\d{1,2})[\s\-\/,]+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:[\s,\-\/]+(\d{2,4}))?/i);
+      const dmyMonth = cleaned.match(/\b(\d{1,2})[\s\-\/,]+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:[\s,\-\/]+(\d{2,4}))?\b/i);
       if (dmyMonth) {
         const dNum = parseInt(dmyMonth[1], 10);
         const mNum = MONTH_MAP[dmyMonth[2].toLowerCase()];
@@ -2723,13 +2727,13 @@
         if (!dmyMonth[3] && mNum <= 3 && refNow.getMonth() >= 9) {
           yNum += 1;
         }
-        if (mNum && dNum >= 1 && dNum <= 31) {
+        if (mNum && dNum >= 1 && dNum <= 31 && yNum >= 2000 && yNum <= 2100) {
           return `${yNum}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
         }
       }
 
       // MMM DD, YYYY (e.g. Jan 17, 2027 or Jan 17)
-      const mdyMonth = cleaned.match(/(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})(?:,?\s*(\d{2,4}))?/i);
+      const mdyMonth = cleaned.match(/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})(?:,?\s*(\d{2,4}))?\b/i);
       if (mdyMonth) {
         const mNum = MONTH_MAP[mdyMonth[1].toLowerCase()];
         const dNum = parseInt(mdyMonth[2], 10);
@@ -2739,30 +2743,35 @@
         if (!mdyMonth[3] && mNum <= 3 && refNow.getMonth() >= 9) {
           yNum += 1;
         }
-        if (mNum && dNum >= 1 && dNum <= 31) {
+        if (mNum && dNum >= 1 && dNum <= 31 && yNum >= 2000 && yNum <= 2100) {
           return `${yNum}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
         }
       }
 
       // Embedded numeric DD/MM/YYYY, YYYY/MM/DD, MM/DD/YYYY (fallback), DD-MM-YY
-      const numMatch = cleaned.match(/(\d{1,4})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})/);
+      const numMatch = cleaned.match(/\b(\d{1,4})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})\b/);
       if (numMatch) {
         let [_, p1, p2, p3] = numMatch;
-        if (p1.length === 4) return `${p1}-${p2.padStart(2, '0')}-${p3.padStart(2, '0')}`;
-        const y = p3.length === 2 ? '20' + p3 : p3;
+        if (p1.length === 4) {
+          const y4 = parseInt(p1, 10), m4 = parseInt(p2, 10), d4 = parseInt(p3, 10);
+          if (y4 >= 2000 && y4 <= 2100 && m4 >= 1 && m4 <= 12 && d4 >= 1 && d4 <= 31) {
+            return `${y4}-${String(m4).padStart(2, '0')}-${String(d4).padStart(2, '0')}`;
+          }
+          return null;
+        }
+        const yNum = p3.length === 2 ? 2000 + parseInt(p3, 10) : parseInt(p3, 10);
         let dNum = parseInt(p1, 10);
         let mNum = parseInt(p2, 10);
         // Handle US MM/DD/YYYY strings when middle number exceeds 12 (e.g. 1/17/2027)
         if (mNum > 12 && dNum <= 12) {
           const tmp = dNum; dNum = mNum; mNum = tmp;
         }
-        return `${y}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+        if (yNum >= 2000 && yNum <= 2100 && mNum >= 1 && mNum <= 12 && dNum >= 1 && dNum <= 31) {
+          return `${yNum}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+        }
       }
 
-      const d = new Date(trimmed);
-      if (!isNaN(d.getTime())) {
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      }
+      // Do NOT fallback to `new Date(trimmed)` because V8 parses "1", "Slot 1", "Fall 2026", "PC-408" as bogus dates!
       return null;
     }
 
@@ -3061,7 +3070,7 @@
         let currentEnd = '12:00';
         const isMidterm = /midterm/i.test(text);
 
-        const dateRegex = /(\d{1,4}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}|(?:\d{1,2}[\s\-\/]+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:[\s,]+\d{1,2})?,?\s*\d{2,4}?)/i;
+        const dateRegex = /(\b\d{1,4}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}\b|\b\d{1,2}(?:st|nd|rd|th)?[\s\-\/,]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?(?:[\s,\-\/]+\d{2,4})?\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{2,4})?\b)/i;
         const timeRegex = /(\d{1,2}[:.]\d{2}\s*(?:AM|PM)?)\s*(?:[\-\–~]+|\bto\b)\s*(\d{1,2}[:.]\d{2}\s*(?:AM|PM)?)/i;
         const codeRegex = /\b([A-Z]{2,5})\s*[-\s]?\s*(\d{3,4})(?:\.(\d{1,2}|[A-Z])|-(\d{1,2}))?\b/i;
         const roomRegex = /(?:Room\s*#?\s*:?\s*|PC\s*[\-\:]?\s*|Lab\s*[\-\:]?\s*|Audi(?:torium)?\s*[\-\:]?\s*)([A-Za-z0-9\-]+)/i;
@@ -3165,13 +3174,13 @@
         let wb;
         try {
           if (typeof input === 'string') {
-            wb = XLSXLib.read(input, { type: 'string', raw: false });
+            wb = XLSXLib.read(input, { type: 'string', raw: false, cellNF: true });
           } else if (input.SheetNames && input.Sheets) {
             wb = input;
           } else {
             const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
             if (!bytes.byteLength) return [];
-            wb = XLSXLib.read(bytes, { type: 'array', raw: false });
+            wb = XLSXLib.read(bytes, { type: 'array', raw: false, cellNF: true });
           }
         } catch(e) {
           console.warn('XLSX read failed:', e);
@@ -5185,12 +5194,17 @@
         return;
       }
 
-      // Merge with existing exams, replacing matching courseCode + date entries cleanly
+      // Merge with existing exams, replacing outdated entries for the same course + exam type cleanly
       const existing = ExamManager.getAll();
       const combined = [...toSave];
 
       existing.forEach(oldEx => {
-        if (!combined.some(c => c.courseCode === oldEx.courseCode && c.date === oldEx.date)) {
+        const oldNormDate = normalizeExamDateStr(oldEx.date || oldEx.examDate);
+        if (!oldNormDate || parseInt(oldNormDate.slice(0, 4), 10) < 2024) return;
+        const alreadyReplaced = combined.some(c =>
+          c.courseCode === oldEx.courseCode && (c.type || 'Final') === (oldEx.type || 'Final')
+        );
+        if (!alreadyReplaced) {
           combined.push(oldEx);
         }
       });
