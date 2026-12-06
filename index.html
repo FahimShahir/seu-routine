@@ -664,6 +664,27 @@
           </div>
         </div>
 
+        <!-- Prominent Next Exam Spotlight Card (Auto-shown when exam routine uploaded) -->
+        <div id="homeNextExamCard" onclick="openPlannerSubtab('exam')" class="hidden glass-card rounded-2xl p-3.5 border-l-4 border-l-rose-500 cursor-pointer hover:border-rose-400/60 transition-all">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-400">🏛️ Next Exam</span>
+                <span id="homeNextExamTypeBadge" class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300">Final</span>
+                <span id="homeNextExamSecBadge" class="hidden text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300">Sec 1</span>
+              </div>
+              <div id="homeNextExamTitle" class="text-sm font-extrabold truncate mt-1">EEE447.1 — Nano Electronic Devices</div>
+              <div id="homeNextExamMeta" class="text-[11px] font-mono mt-0.5 leading-snug" style="color: var(--text-muted);">
+                📅 Sun, Jan 17 • ⏰ 10:00 AM – 12:00 PM • 📍 PC-422
+              </div>
+            </div>
+            <div class="text-right shrink-0 pl-2 border-l border-white/10">
+              <div id="homeNextExamLabel" class="text-[9px] uppercase tracking-wider font-bold text-slate-400">Starts in</div>
+              <div id="homeNextExamCountdown" class="font-mono text-base font-extrabold text-rose-400 leading-tight mt-0.5">--</div>
+            </div>
+          </div>
+        </div>
+
         <!-- Swipeable Countdown Strip (5 Cards) -->
         <div>
           <div class="flex items-center justify-between mb-2">
@@ -682,7 +703,22 @@
               <div id="stripNextClass" class="text-[10px] font-mono truncate opacity-70 mt-0.5" style="color: var(--text-muted);">Evaluating...</div>
             </div>
 
-            <!-- Chip 2: Next CT -->
+            <!-- Chip 2: Next Exam -->
+            <div onclick="openPlannerSubtab('exam')" class="glass-card snap-start shrink-0 w-[168px] rounded-2xl p-3 cursor-pointer hover:border-rose-500/50 border-l-4 border-l-rose-500">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-400">Next Exam</span>
+                <span class="text-sm">🏛️</span>
+              </div>
+              <div id="stripNextExamTime" class="font-mono text-sm font-extrabold mt-1.5 truncate">--</div>
+              <div id="stripNextExamMeta" class="text-[11px] truncate mt-0.5" style="color: var(--text-muted);">Upload XLSX / PDF</div>
+              <div id="stripNextExamSub" class="text-[10px] font-mono truncate opacity-75 mt-0.5" style="color: var(--text-muted);">No schedule</div>
+              <div id="stripNextExam" class="hidden"></div>
+              <div id="dashExamCountdown" class="hidden"></div>
+              <div id="dashNextExamTitle" class="hidden"></div>
+              <div id="dashExamInfo" class="hidden"></div>
+            </div>
+
+            <!-- Chip 3: Next CT -->
             <div onclick="openPlannerSubtab('ct')" class="glass-card snap-start shrink-0 w-[162px] rounded-2xl p-3 cursor-pointer hover:border-amber-500/50 border-l-4 border-l-amber-400">
               <div class="flex items-center justify-between">
                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Next CT</span>
@@ -695,7 +731,7 @@
               <div id="dashCtInfo" class="hidden"></div>
             </div>
 
-            <!-- Chip 2.5: Next Assignment (R1) -->
+            <!-- Chip 4: Next Assignment (R1) -->
             <div onclick="openPlannerSubtab('assignments')" class="glass-card snap-start shrink-0 w-[162px] rounded-2xl p-3 cursor-pointer hover:border-indigo-500/50 border-l-4 border-l-indigo-400">
               <div class="flex items-center justify-between">
                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-400">Next Deadline</span>
@@ -706,21 +742,7 @@
               <div id="stripNextAsg" class="hidden"></div>
             </div>
 
-            <!-- Chip 3: Next Exam -->
-            <div onclick="openPlannerSubtab('exam')" class="glass-card snap-start shrink-0 w-[162px] rounded-2xl p-3 cursor-pointer hover:border-rose-500/50 border-l-4 border-l-rose-500">
-              <div class="flex items-center justify-between">
-                <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-400">Next Exam</span>
-                <span class="text-sm">🏛️</span>
-              </div>
-              <div id="stripNextExamTime" class="font-mono text-sm font-extrabold mt-1.5 truncate">--</div>
-              <div id="stripNextExamMeta" class="text-[11px] truncate mt-0.5" style="color: var(--text-muted);">Midterm Routine</div>
-              <div id="stripNextExam" class="hidden"></div>
-              <div id="dashExamCountdown" class="hidden"></div>
-              <div id="dashNextExamTitle" class="hidden"></div>
-              <div id="dashExamInfo" class="hidden"></div>
-            </div>
-
-            <!-- Chip 4: Next Off-Day -->
+            <!-- Chip 5: Next Off-Day -->
             <div onclick="openPlannerSubtab('calendar')" class="glass-card snap-start shrink-0 w-[162px] rounded-2xl p-3 cursor-pointer hover:border-emerald-500/50 border-l-4 border-l-emerald-400">
               <div class="flex items-center justify-between">
                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400">Next Off-Day</span>
@@ -2646,13 +2668,19 @@
         }
       }
 
-      // Embedded numeric DD/MM/YYYY, YYYY/MM/DD, DD-MM-YY
+      // Embedded numeric DD/MM/YYYY, YYYY/MM/DD, MM/DD/YYYY (fallback), DD-MM-YY
       const numMatch = trimmed.match(/(\d{1,4})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})/);
       if (numMatch) {
         let [_, p1, p2, p3] = numMatch;
         if (p1.length === 4) return `${p1}-${p2.padStart(2, '0')}-${p3.padStart(2, '0')}`;
         const y = p3.length === 2 ? '20' + p3 : p3;
-        return `${y}-${p2.padStart(2, '0')}-${p1.padStart(2, '0')}`;
+        let dNum = parseInt(p1, 10);
+        let mNum = parseInt(p2, 10);
+        // Handle US MM/DD/YYYY strings when middle number exceeds 12 (e.g. 1/17/2027)
+        if (mNum > 12 && dNum <= 12) {
+          const tmp = dNum; dNum = mNum; mNum = tmp;
+        }
+        return `${y}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
       }
 
       const d = new Date(trimmed);
@@ -2674,11 +2702,12 @@
         return fallback;
       }
       const str = String(timeStr).trim();
-      const m = str.match(/(\d{1,2})[:.](\d{2})(?:\s*(AM|PM))?/i);
+      const m = str.match(/(\d{1,2})(?:[:.](\d{2}))?\s*(AM|PM)?/i);
       if (!m) return fallback;
       let h = parseInt(m[1], 10);
-      const min = m[2];
+      const min = m[2] || '00';
       const ampm = m[3] ? m[3].toUpperCase() : null;
+      if (!ampm && !m[2] && h > 23) return fallback;
       if (ampm === 'PM' && h < 12) h += 12;
       if (ampm === 'AM' && h === 12) h = 0;
       return `${String(h).padStart(2, '0')}:${min}`;
@@ -2689,9 +2718,9 @@
         return { startTime: defaultStart, endTime: defaultEnd, matched: false };
       }
       const str = String(rawRange).trim();
-      const rangeRegex = /(\d{1,2}[:.]\d{2}\s*(?:AM|PM)?)\s*(?:[\-\–~]+|\bto\b)\s*(\d{1,2}[:.]\d{2}\s*(?:AM|PM)?)/i;
+      const rangeRegex = /(\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?)\s*(?:[\-\–~]+|\bto\b)\s*(\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?)/i;
       const m = str.match(rangeRegex);
-      if (m) {
+      if (m && (/[.:]|AM|PM/i.test(m[1]) || /[.:]|AM|PM/i.test(m[2]))) {
         let startTime = parseExamTimeTo24(m[1], defaultStart);
         let endTime = parseExamTimeTo24(m[2], defaultEnd);
         const sH = parseInt(startTime.split(':')[0], 10);
@@ -2702,7 +2731,7 @@
         }
         return { startTime, endTime, matched: true };
       }
-      const single = str.match(/(\d{1,2}[:.]\d{2}\s*(?:AM|PM)?)/i);
+      const single = str.match(/(\d{1,2}(?:[:.]\d{2})\s*(?:AM|PM)?|\d{1,2}\s*(?:AM|PM))/i);
       if (single) {
         const startTime = parseExamTimeTo24(single[1], defaultStart);
         const [sh, sm] = startTime.split(':').map(Number);
@@ -2710,6 +2739,17 @@
         return { startTime, endTime, matched: true };
       }
       return { startTime: defaultStart, endTime: defaultEnd, matched: false };
+    }
+
+    function parseExamDateTime(dateStr, timeStr = '10:00') {
+      const normDate = normalizeExamDateStr(dateStr);
+      if (!normDate) return null;
+      const parts = normDate.split('-').map(Number);
+      if (parts.length < 3 || parts.some(isNaN)) return null;
+      const normTime = parseExamTimeTo24(timeStr, '10:00');
+      const [hh, mm] = normTime.split(':').map(n => parseInt(n, 10));
+      const dt = new Date(parts[0], parts[1] - 1, parts[2], isNaN(hh) ? 10 : hh, isNaN(mm) ? 0 : mm, 0, 0);
+      return isNaN(dt.getTime()) ? null : dt;
     }
 
     var ExamParser = {
@@ -3365,9 +3405,10 @@
         const list = rawList.map(item => {
           const code = item.courseCode || item.code || '';
           const title = item.courseTitle || item.title || '';
-          const date = item.date || item.examDate || '';
-          const start = item.startTime || item.start || item.time || '10:00';
-          const end = item.endTime || item.end || '12:00';
+          const rawDate = item.date || item.examDate || '';
+          const date = normalizeExamDateStr(rawDate) || rawDate;
+          const start = parseExamTimeTo24(item.startTime || item.start || item.time || '10:00', '10:00');
+          const end = parseExamTimeTo24(item.endTime || item.end || '12:00', '12:00');
           const room = item.room || item.roomNo || 'PC-422';
           const type = item.type || item.examType || 'Final';
           const id = item.id || ('exam-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5));
@@ -3406,41 +3447,53 @@
       getNextExam(now = new Date()) {
         const exams = this.getAll();
         let next = null;
+        let ongoing = null;
 
         exams.forEach(ex => {
           const dateStr = ex.date || ex.examDate;
-          const timeStr = ex.startTime || ex.start || ex.time || '10:00';
-          if (!dateStr) return;
+          const startStr = ex.startTime || ex.start || ex.time || '10:00';
+          const endStr = ex.endTime || ex.end || '12:00';
+          const dt = parseExamDateTime(dateStr, startStr);
+          if (!dt) return;
+          const endDt = parseExamDateTime(dateStr, endStr) || new Date(dt.getTime() + 7200000);
 
-          const numParts = dateStr.split(/[\/\-\.]/).map(Number);
-          if (numParts.length < 3) return;
-
-          let y, m, d;
-          if (numParts[0] > 1000) {
-            y = numParts[0]; m = numParts[1]; d = numParts[2];
-          } else {
-            d = numParts[0]; m = numParts[1]; y = numParts[2];
-            if (y < 100) y += 2000;
+          if (now >= dt && now <= endDt) {
+            const remMs = endDt - now;
+            const cd = formatCountdown(remMs);
+            if (!ongoing || remMs < ongoing.diffMs) {
+              ongoing = {
+                ...ex,
+                exam: ex,
+                isOngoing: true,
+                diffMs: remMs,
+                remainingMs: remMs,
+                countdown: cd.text,
+                countdownShort: cd.short,
+                dateFormatted: dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+                timeFormatted: `${formatTime(parseExamTimeTo24(startStr))} – ${formatTime(parseExamTimeTo24(endStr))}`
+              };
+            }
+            return;
           }
 
-          const [hh, mm] = timeStr.split(':').map(Number);
-          const dt = new Date(y, m - 1, d, hh !== undefined ? hh : 10, mm !== undefined ? mm : 0, 0, 0);
           const diff = dt - now;
-
           if (diff > 0 && (!next || diff < next.diffMs)) {
             const cd = formatCountdown(diff);
             next = {
               ...ex,
               exam: ex,
+              isOngoing: false,
               diffMs: diff,
               remainingMs: diff,
               countdown: cd.text,
-              countdownShort: cd.short
+              countdownShort: cd.short,
+              dateFormatted: dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+              timeFormatted: `${formatTime(parseExamTimeTo24(startStr))} – ${formatTime(parseExamTimeTo24(endStr))}`
             };
           }
         });
 
-        return next;
+        return ongoing || next;
       },
 
       clearAll() {
@@ -3659,22 +3712,63 @@
         if (stripNextAsg) stripNextAsg.textContent = 'No upcoming assignments';
       }
 
-      // Next Exam Chip
+      // Next Exam Chip & Home Spotlight Card
       const nextExamObj = ExamManager.getNextExam(now);
       const stripExamTime = document.getElementById('stripNextExamTime');
       const stripExamMeta = document.getElementById('stripNextExamMeta');
+      const stripExamSub = document.getElementById('stripNextExamSub');
       const dashExamCountdown = document.getElementById('dashExamCountdown');
       const dashNextExamTitle = document.getElementById('dashNextExamTitle');
+      const homeExamCard = document.getElementById('homeNextExamCard');
+
       if (nextExamObj) {
-        const shortCd = nextExamObj.countdownShort || (typeof nextExamObj.countdown === 'object' ? nextExamObj.countdown.short : nextExamObj.countdown);
-        const fullCd = typeof nextExamObj.countdown === 'string' ? nextExamObj.countdown : (nextExamObj.countdown && nextExamObj.countdown.text) || shortCd;
+        const ex = nextExamObj.exam || nextExamObj;
+        const exCode = ex.courseCode || ex.code;
+        const exTitle = ex.title || ex.courseTitle || 'Exam';
+        const shortCd = nextExamObj.isOngoing
+          ? 'LIVE NOW'
+          : (nextExamObj.countdownShort || (typeof nextExamObj.countdown === 'object' ? nextExamObj.countdown.short : nextExamObj.countdown));
+        const fullCd = typeof nextExamObj.countdown === 'string'
+          ? nextExamObj.countdown
+          : (nextExamObj.countdown && nextExamObj.countdown.text) || shortCd;
+        const startFmt = formatTime(parseExamTimeTo24(ex.startTime || ex.start || '10:00'));
+        const endFmt = formatTime(parseExamTimeTo24(ex.endTime || ex.end || '12:00'));
+        const dateFmt = nextExamObj.dateFormatted || (ex.date || ex.examDate);
+
         if (stripExamTime) stripExamTime.textContent = shortCd;
-        if (stripExamMeta) stripExamMeta.textContent = `${nextExamObj.exam.courseCode || nextExamObj.exam.code} @ ${nextExamObj.exam.room}`;
+        if (stripExamMeta) stripExamMeta.textContent = `${exCode} • ${startFmt}`;
+        if (stripExamSub) stripExamSub.textContent = `${dateFmt} • 📍 ${ex.room}`;
         if (dashExamCountdown) dashExamCountdown.textContent = fullCd;
-        if (dashNextExamTitle) dashNextExamTitle.textContent = nextExamObj.exam.title || nextExamObj.exam.courseTitle || 'Exam';
+        if (dashNextExamTitle) dashNextExamTitle.textContent = exTitle;
+
+        if (homeExamCard) {
+          homeExamCard.classList.remove('hidden');
+          const typeEl = document.getElementById('homeNextExamTypeBadge');
+          const secEl = document.getElementById('homeNextExamSecBadge');
+          const titleEl = document.getElementById('homeNextExamTitle');
+          const metaEl = document.getElementById('homeNextExamMeta');
+          const labelEl = document.getElementById('homeNextExamLabel');
+          const cdEl = document.getElementById('homeNextExamCountdown');
+
+          if (typeEl) typeEl.textContent = ex.type || ex.examType || 'Final';
+          if (secEl) {
+            if (ex.section) {
+              secEl.textContent = `Sec ${ex.section}`;
+              secEl.classList.remove('hidden');
+            } else {
+              secEl.classList.add('hidden');
+            }
+          }
+          if (titleEl) titleEl.textContent = exTitle && exTitle !== exCode ? `${exCode} — ${exTitle}` : exCode;
+          if (metaEl) metaEl.textContent = `📅 ${dateFmt} • ⏰ ${startFmt}–${endFmt} • 📍 ${ex.room}`;
+          if (labelEl) labelEl.textContent = nextExamObj.isOngoing ? 'Ends in' : 'Starts in';
+          if (cdEl) cdEl.textContent = (nextExamObj.diffMs < 86400000) ? formatCountdown(nextExamObj.diffMs).full : shortCd;
+        }
       } else {
         if (stripExamTime) stripExamTime.textContent = 'No Exam';
         if (stripExamMeta) stripExamMeta.textContent = 'Upload XLSX / PDF';
+        if (stripExamSub) stripExamSub.textContent = 'Tap to import';
+        if (homeExamCard) homeExamCard.classList.add('hidden');
       }
 
       // Next Off-Day Chip
@@ -4410,15 +4504,23 @@
 
       // 2. Exams
       const exBox = document.getElementById('examListContainer');
-      const exams = ExamManager.getAllExams();
+      const exams = [...ExamManager.getAllExams()].sort((a, b) => {
+        const da = parseExamDateTime(a.date || a.examDate, a.start || a.startTime || '10:00');
+        const db = parseExamDateTime(b.date || b.examDate, b.start || b.startTime || '10:00');
+        return (da ? da.getTime() : 0) - (db ? db.getTime() : 0);
+      });
       if (exBox) {
         if (!exams.length) {
           exBox.innerHTML = `<div class="glass-card rounded-2xl p-6 text-center text-xs" style="color: var(--text-muted);">No exams matched yet. Tap <strong>📊 Upload XLSX / PDF</strong> to import.</div>`;
         } else {
           exBox.innerHTML = exams.map(ex => {
-            const dt = new Date(`${ex.date || ex.examDate}T${ex.start || ex.startTime || '10:00'}:00`);
-            const diff = dt - now;
-            const badge = diff > 0 ? formatCountdown(diff).short : 'Done';
+            const start24 = parseExamTimeTo24(ex.start || ex.startTime || '10:00');
+            const end24 = parseExamTimeTo24(ex.end || ex.endTime || '12:00');
+            const dt = parseExamDateTime(ex.date || ex.examDate, start24);
+            const endDt = parseExamDateTime(ex.date || ex.examDate, end24) || (dt ? new Date(dt.getTime() + 7200000) : null);
+            const diff = dt ? (dt - now) : -1;
+            const isOngoing = dt && endDt && now >= dt && now <= endDt;
+            const badge = isOngoing ? 'LIVE NOW' : (diff > 0 ? formatCountdown(diff).short : 'Done');
             return `
               <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-rose-500 space-y-2">
                 <div class="flex items-start justify-between gap-2">
@@ -4431,12 +4533,12 @@
                     <div class="text-sm font-bold mt-1">${ex.courseTitle || ''}</div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="font-mono text-[11px] font-extrabold px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-400">${badge}</span>
+                    <span class="font-mono text-[11px] font-extrabold px-2 py-0.5 rounded-lg ${isOngoing ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/15 text-rose-400'}">${badge}</span>
                     <button onclick="deleteExamItem('${ex.id}')" class="w-6 h-6 rounded-lg glass-card-elevated text-slate-400 hover:text-rose-400 text-xs font-bold flex items-center justify-center" title="Remove Exam">✕</button>
                   </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono pt-1.5 border-t" style="border-color: var(--border-subtle); color: var(--text-muted);">
-                  <span>📅 ${ex.date || ex.examDate} • ${formatTime(ex.start || ex.startTime)}–${formatTime(ex.end || ex.endTime)}</span>
+                  <span>📅 ${ex.date || ex.examDate} • ${formatTime(start24)}–${formatTime(end24)}</span>
                   <span class="text-amber-400 font-extrabold">📍 ${ex.room}</span>
                 </div>
               </div>

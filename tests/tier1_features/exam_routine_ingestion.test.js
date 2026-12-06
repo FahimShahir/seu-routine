@@ -371,4 +371,43 @@ describe('Tier 1: Feature 10 - Final Exam Routine Ingestion & Countdowns', () =>
     expect(Array.isArray(badRes)).toBe(true);
     expect(badRes.length).toBe(0);
   });
+
+  it('10.13 should display #homeNextExamCard with exam clock time and handle single-digit/AMPM/ongoing exam times', () => {
+    // Include single-digit hour, AM/PM range without minutes, and US date fallback
+    app.eval(`
+      ExamManager.saveSchedule([
+        {
+          id: 'ex-us-date',
+          courseCode: 'EEE447.1',
+          courseTitle: 'Nano Electronic Devices',
+          section: '1',
+          date: '1/17/2027',
+          startTime: '9:30 AM',
+          endTime: '11:30 AM',
+          room: 'PC-422',
+          type: 'Final'
+        }
+      ]);
+    `);
+
+    const stored = app.eval('ExamManager.getAll()');
+    expect(stored[0].date).toBe('2027-01-17');
+    expect(stored[0].startTime).toBe('09:30');
+
+    // Evaluate from Jan 16, 2027 21:30 (12 hours before exam)
+    app.setMockTime(new Date(2027, 0, 16, 21, 30, 0, 0));
+    app.eval('updateLiveCountdowns()');
+
+    const card = app.query('#homeNextExamCard');
+    expect(card.className).not.toContain('hidden');
+    expect(app.query('#homeNextExamMeta').textContent).toContain('9:30 AM');
+    expect(app.query('#homeNextExamCountdown').textContent).toContain('12:00:00');
+    expect(app.query('#stripNextExamMeta').textContent).toContain('9:30 AM');
+
+    // Ongoing exam: Jan 17, 2027 10:00 AM (during 9:30 AM - 11:30 AM)
+    app.setMockTime(new Date(2027, 0, 17, 10, 0, 0, 0));
+    app.eval('updateLiveCountdowns()');
+    expect(app.query('#stripNextExamTime').textContent).toBe('LIVE NOW');
+    expect(app.query('#homeNextExamLabel').textContent).toBe('Ends in');
+  });
 });
