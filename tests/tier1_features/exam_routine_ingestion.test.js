@@ -409,11 +409,20 @@ describe('Tier 1: Feature 10 - Final Exam Routine Ingestion & Countdowns', () =>
     app.setMockTime(new Date(2026, 11, 6, 11, 0, 0, 0));
     const rolledDate = app.eval('normalizeExamDateStr("17-Jan")');
     expect(rolledDate).toBe('2027-01-17');
+    expect(app.eval('normalizeExamDateStr("17th Jan 2027")')).toBe('2027-01-17');
+    expect(app.eval('normalizeExamDateStr("Jan. 18, 2027")')).toBe('2027-01-18');
 
     // Ongoing exam: Jan 17, 2027 10:00 AM (during 9:30 AM - 11:30 AM)
     app.setMockTime(new Date(2027, 0, 17, 10, 0, 0, 0));
     app.eval('updateLiveCountdowns()');
     expect(app.query('#stripNextExamTime').textContent).toBe('LIVE NOW');
     expect(app.query('#homeNextExamLabel').textContent).toBe('Ends in');
+
+    // Past exams still show "Completed" / "Done" on Home instead of falsely hiding as "No Exam"
+    app.setMockTime(new Date(2027, 1, 1, 10, 0, 0, 0));
+    app.eval('updateLiveCountdowns()');
+    expect(app.query('#stripNextExamTime').textContent).toBe('Completed');
+    expect(app.query('#homeNextExamCard').style.display).toBe('block');
+    expect(app.query('#homeNextExamCountdown').textContent).toBe('Done');
   });
 });

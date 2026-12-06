@@ -2638,6 +2638,11 @@
       if (!trimmed) return null;
       if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
 
+      // Strip ordinal suffixes (17th -> 17, 1st -> 1, 2nd -> 2, 3rd -> 3) & dots after month names (Jan. -> Jan)
+      const cleaned = trimmed
+        .replace(/(\d{1,2})(?:st|nd|rd|th)\b/gi, '$1')
+        .replace(/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\./gi, '$1');
+
       const MONTH_MAP = {
         jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
         may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
@@ -2645,7 +2650,7 @@
       };
 
       // DD-MMM-YYYY or DD MMM YYYY (e.g. 17-Jan-2027, 17 Jan 27, or 17-Jan)
-      const dmyMonth = trimmed.match(/(\d{1,2})[\s\-\/,]+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:[\s,\-\/]+(\d{2,4}))?/i);
+      const dmyMonth = cleaned.match(/(\d{1,2})[\s\-\/,]+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:[\s,\-\/]+(\d{2,4}))?/i);
       if (dmyMonth) {
         const dNum = parseInt(dmyMonth[1], 10);
         const mNum = MONTH_MAP[dmyMonth[2].toLowerCase()];
@@ -2661,7 +2666,7 @@
       }
 
       // MMM DD, YYYY (e.g. Jan 17, 2027 or Jan 17)
-      const mdyMonth = trimmed.match(/(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})(?:,?\s*(\d{2,4}))?/i);
+      const mdyMonth = cleaned.match(/(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})(?:,?\s*(\d{2,4}))?/i);
       if (mdyMonth) {
         const mNum = MONTH_MAP[mdyMonth[1].toLowerCase()];
         const dNum = parseInt(mdyMonth[2], 10);
@@ -2677,7 +2682,7 @@
       }
 
       // Embedded numeric DD/MM/YYYY, YYYY/MM/DD, MM/DD/YYYY (fallback), DD-MM-YY
-      const numMatch = trimmed.match(/(\d{1,4})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})/);
+      const numMatch = cleaned.match(/(\d{1,4})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})/);
       if (numMatch) {
         let [_, p1, p2, p3] = numMatch;
         if (p1.length === 4) return `${p1}-${p2.padStart(2, '0')}-${p3.padStart(2, '0')}`;
@@ -3774,12 +3779,50 @@
           if (cdEl) cdEl.textContent = formatCountdown(nextExamObj.diffMs).full;
         }
       } else {
-        if (stripExamTime) stripExamTime.textContent = 'No Exam';
-        if (stripExamMeta) stripExamMeta.textContent = 'Upload XLSX / PDF';
-        if (stripExamSub) stripExamSub.textContent = 'Tap to import';
-        if (homeExamCard) {
-          homeExamCard.classList.add('hidden');
-          homeExamCard.style.display = 'none';
+        const allSavedExams = ExamManager.getAll();
+        if (allSavedExams.length > 0) {
+          const latestEx = allSavedExams[allSavedExams.length - 1];
+          const exCode = latestEx.courseCode || latestEx.code || 'Exam';
+          const exTitle = latestEx.title || latestEx.courseTitle || 'Exam Schedule';
+          const startFmt = formatTime(parseExamTimeTo24(latestEx.startTime || latestEx.start || '10:00'));
+          const endFmt = formatTime(parseExamTimeTo24(latestEx.endTime || latestEx.end || '12:00'));
+          const dateStr = latestEx.date || latestEx.examDate || 'Past';
+
+          if (stripExamTime) stripExamTime.textContent = 'Completed';
+          if (stripExamMeta) stripExamMeta.textContent = `${exCode} • ${startFmt}`;
+          if (stripExamSub) stripExamSub.textContent = `${dateStr} (Done)`;
+
+          if (homeExamCard) {
+            homeExamCard.classList.remove('hidden');
+            homeExamCard.style.display = 'block';
+            const typeEl = document.getElementById('homeNextExamTypeBadge');
+            const secEl = document.getElementById('homeNextExamSecBadge');
+            const titleEl = document.getElementById('homeNextExamTitle');
+            const metaEl = document.getElementById('homeNextExamMeta');
+            const labelEl = document.getElementById('homeNextExamLabel');
+            const cdEl = document.getElementById('homeNextExamCountdown');
+            if (typeEl) typeEl.textContent = latestEx.type || latestEx.examType || 'Exam';
+            if (secEl) {
+              if (latestEx.section) {
+                secEl.textContent = `Sec ${latestEx.section}`;
+                secEl.classList.remove('hidden');
+              } else {
+                secEl.classList.add('hidden');
+              }
+            }
+            if (titleEl) titleEl.textContent = exTitle && exTitle !== exCode ? `${exCode} — ${exTitle}` : exCode;
+            if (metaEl) metaEl.textContent = `📅 ${dateStr} • ⏰ ${startFmt}–${endFmt} • 📍 ${latestEx.room || 'TBA'}`;
+            if (labelEl) labelEl.textContent = 'Status';
+            if (cdEl) cdEl.textContent = 'Done';
+          }
+        } else {
+          if (stripExamTime) stripExamTime.textContent = 'No Exam';
+          if (stripExamMeta) stripExamMeta.textContent = 'Upload XLSX / PDF';
+          if (stripExamSub) stripExamSub.textContent = 'Tap to import';
+          if (homeExamCard) {
+            homeExamCard.classList.add('hidden');
+            homeExamCard.style.display = 'none';
+          }
         }
       }
 
@@ -6129,11 +6172,20 @@
     renderAll();
     setInterval(updateStatusTracker, 1000);
 
-    // PWA Service Worker Registration
+    // PWA Service Worker Registration (bypass HTTP CDN cache & update active tab cleanly)
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').then(reg => {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let swRefreshing = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (hadController && !swRefreshing) {
+            swRefreshing = true;
+            window.location.reload();
+          }
+        });
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
           console.log('[SW] ServiceWorker registered with scope:', reg.scope);
+          if (typeof reg.update === 'function') reg.update().catch(() => {});
         }).catch(err => {
           console.warn('[SW] Registration failed:', err);
         });
