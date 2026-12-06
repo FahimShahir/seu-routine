@@ -9,6 +9,8 @@ const { JSDOM, VirtualConsole } = require('jsdom');
 
 const INDEX_HTML_PATH = path.resolve(__dirname, '../../index.html');
 const rawHtml = fs.readFileSync(INDEX_HTML_PATH, 'utf8');
+const XLSX_PATH = path.resolve(__dirname, '../../libs/xlsx.full.min.js');
+const XLSX_LIB = fs.existsSync(XLSX_PATH) ? require(XLSX_PATH) : null;
 
 class MemoryStorage {
   constructor(initialData = {}) {
@@ -62,6 +64,9 @@ class AppEnvironment {
       url: 'https://fahimshahir.github.io/seu-routine/',
       virtualConsole,
       beforeParse(window) {
+        // Attach SheetJS XLSX library if present locally
+        if (XLSX_LIB) window.XLSX = XLSX_LIB;
+
         // Mock localStorage
         Object.defineProperty(window, 'localStorage', {
           value: self.storage,

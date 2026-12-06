@@ -1,4 +1,4 @@
-const CACHE_NAME = 'seu-routine-cache-v30';
+const CACHE_NAME = 'seu-routine-cache-v31';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS_TO_CACHE = [
   './routine_data.json',
   './libs/pdf.min.js',
   './libs/pdf.worker.min.js',
+  './libs/xlsx.full.min.js',
   './seu_academic_calendar_2026.json'
 ];
 

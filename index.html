@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
-  <!-- Offline PDF.js for Client-Side Exam Routine Parsing -->
+  <!-- Offline PDF.js & SheetJS (XLSX) for Client-Side Exam Routine Parsing -->
   <script src="./libs/pdf.min.js"></script>
+  <script src="./libs/xlsx.full.min.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
   <title>SEU Smart Hub — Mobile-First Student Companion</title>
@@ -751,8 +752,8 @@
               <span class="text-[11px] font-bold leading-tight text-center">+ Add CT</span>
             </button>
             <button onclick="openSheet('sheetExamPdf')" class="glass-card rounded-2xl py-3 px-1.5 flex flex-col items-center gap-1.5 active:scale-95 transition-transform hover:border-rose-500/50">
-              <span class="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center text-lg">📄</span>
-              <span class="text-[11px] font-bold leading-tight text-center">Exam PDF</span>
+              <span class="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center text-lg">📊</span>
+              <span class="text-[11px] font-bold leading-tight text-center">Exam Routine</span>
             </button>
             <button onclick="openPlannerSubtab('calendar')" class="glass-card rounded-2xl py-3 px-1.5 flex flex-col items-center gap-1.5 active:scale-95 transition-transform hover:border-emerald-500/50">
               <span class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-lg">📅</span>
@@ -954,7 +955,7 @@
               <p class="text-[11px]" style="color: var(--text-muted);">Matched with your courses</p>
             </div>
             <button onclick="openSheet('sheetExamPdf')" class="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-extrabold shadow-sm active:scale-95 transition-all">
-              📄 Exam PDF
+              📊 Upload XLSX / PDF
             </button>
           </div>
           <div id="examListContainer" class="space-y-3">
@@ -1546,15 +1547,15 @@
   </div>
 
   <!-- ============================================================
-       BOTTOM SHEET 3: EXAM PDF MATCHER
+       BOTTOM SHEET 3: EXAM ROUTINE MATCHER (XLSX / PDF / JSON / TXT)
        ============================================================ -->
   <div id="sheetExamPdf" class="sheet-backdrop" onclick="backdropClose(event, 'sheetExamPdf')">
     <div class="sheet-panel">
       <div class="w-10 h-1 rounded-full bg-slate-500/40 mx-auto mt-2.5"></div>
       <div class="px-5 py-3.5 flex items-center justify-between border-b" style="border-color: var(--border-subtle);">
         <div>
-          <h3 class="text-base font-extrabold">📄 Exam Routine PDF Matcher</h3>
-          <p class="text-[11px]" style="color: var(--text-muted);">Auto-detects your courses & exam rooms</p>
+          <h3 class="text-base font-extrabold">📊 Exam Routine Matcher</h3>
+          <p class="text-[11px]" style="color: var(--text-muted);">Detects exact course + section & exam rooms from XLSX / PDF</p>
         </div>
         <button onclick="closeSheet('sheetExamPdf')" class="w-8 h-8 rounded-full glass-card-elevated flex items-center justify-center text-sm font-bold">✕</button>
       </div>
@@ -1562,23 +1563,29 @@
       <div class="p-5 overflow-y-auto space-y-4">
         <!-- Interactive Dropzone -->
         <div onclick="document.getElementById('pdfFileInput').click()" class="border-2 border-dashed border-rose-500/40 bg-rose-500/5 hover:bg-rose-500/10 rounded-2xl p-5 text-center cursor-pointer transition-all">
-          <input type="file" id="pdfFileInput" accept=".pdf,.json,.txt" style="display:none;" onchange="handleExamPdfUpload(event)">
+          <input type="file" id="pdfFileInput" accept=".xlsx,.xls,.csv,.pdf,.json,.txt" style="display:none;" onchange="handleExamPdfUpload(event)">
           <div class="text-3xl mb-1.5">📥</div>
-          <div class="text-xs font-extrabold">Tap to Upload Routine (PDF, JSON, or TXT)</div>
-          <div class="text-[11px] mt-0.5" style="color: var(--text-muted);">Client-side PDF extraction with zero server upload</div>
+          <div class="text-xs font-extrabold">Tap to Upload Routine (.XLSX, .PDF, .JSON, or .TXT)</div>
+          <div class="text-[11px] mt-0.5" style="color: var(--text-muted);">100% offline course + section detection with zero server upload</div>
         </div>
 
         <!-- Extraction Status -->
         <div id="pdfProcessingStatus" style="display:none;" class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-xs flex items-center gap-2">
           <span class="live-dot"></span>
-          <span id="pdfStatusMsg">Parsing PDF routine client-side...</span>
+          <span id="pdfStatusMsg">Parsing routine client-side...</span>
         </div>
 
         <!-- Matched Results Review Table -->
         <div id="pdfMatchedResultsSection" style="display:none;" class="space-y-2">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
             <span class="text-xs font-extrabold">Detected Exam Slots:</span>
-            <span id="matchedCountBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">0 Matched</span>
+            <div class="flex items-center gap-2">
+              <label id="examMatchFilterWrap" class="hidden items-center gap-1.5 text-[10px] font-bold cursor-pointer select-none" style="color: var(--text-muted);">
+                <input type="checkbox" id="examFilterMatchedOnly" onchange="renderStagedExamReviewTable(stagedParsedExams)" class="accent-emerald-500 rounded">
+                <span>Matched Sec Only</span>
+              </label>
+              <span id="matchedCountBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">0 Matched</span>
+            </div>
           </div>
           <div class="max-h-48 overflow-y-auto rounded-xl border border-white/10">
             <table class="w-full text-left text-xs">
@@ -1592,8 +1599,8 @@
 
         <!-- Text Paste Fallback -->
         <div>
-          <label class="text-[11px] font-extrabold uppercase tracking-wider block mb-1" style="color: var(--text-muted);">Or Paste Exam Routine Text</label>
-          <textarea id="examTextFallbackInput" rows="3" class="app-input font-mono text-xs" placeholder="EEE401 05/12/2026 10:00 AM - 12:00 PM Room PC-504"></textarea>
+          <label class="text-[11px] font-extrabold uppercase tracking-wider block mb-1" style="color: var(--text-muted);">Or Paste Exam Routine Text / Excel Rows</label>
+          <textarea id="examTextFallbackInput" rows="3" class="app-input font-mono text-xs" placeholder="EEE447.1 17/01/2027 10:00 AM - 12:00 PM Room PC-422"></textarea>
         </div>
 
         <button onclick="processExamTextFallback()" class="w-full py-3 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-extrabold shadow-lg active:scale-[0.98] transition-all">
@@ -2589,28 +2596,86 @@
     };
 
     function normalizeExamDateStr(raw) {
-      if (!raw || typeof raw !== 'string') return null;
+      if (raw === null || raw === undefined) return null;
+      if (typeof raw === 'number' && !isNaN(raw)) {
+        // Handle Excel serial date numbers safely via SheetJS when available
+        const XLSXLib = (typeof window !== 'undefined' && window.XLSX) || (typeof globalThis !== 'undefined' && globalThis.XLSX);
+        if (XLSXLib && XLSXLib.SSF && XLSXLib.SSF.parse_date_code && raw >= 25000 && raw <= 90000) {
+          const parsed = XLSXLib.SSF.parse_date_code(raw);
+          if (parsed && parsed.y && parsed.m && parsed.d) {
+            return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+          }
+        }
+        return null;
+      }
+      if (raw instanceof Date && !isNaN(raw.getTime())) {
+        return `${raw.getFullYear()}-${String(raw.getMonth() + 1).padStart(2, '0')}-${String(raw.getDate()).padStart(2, '0')}`;
+      }
+      if (typeof raw !== 'string') return null;
       const trimmed = raw.trim();
+      if (!trimmed) return null;
       if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
 
-      const numMatch = trimmed.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})$/);
+      const MONTH_MAP = {
+        jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+        may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+        sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+      };
+
+      // DD-MMM-YYYY or DD MMM YYYY (e.g. 17-Jan-2027, 17 Jan 27)
+      const dmyMonth = trimmed.match(/(\d{1,2})[\s\-\/,]+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:[\s,\-\/]+(\d{2,4}))?/i);
+      if (dmyMonth) {
+        const dNum = parseInt(dmyMonth[1], 10);
+        const mNum = MONTH_MAP[dmyMonth[2].toLowerCase()];
+        let yNum = dmyMonth[3] ? parseInt(dmyMonth[3], 10) : new Date().getFullYear();
+        if (yNum < 100) yNum += 2000;
+        if (mNum && dNum >= 1 && dNum <= 31) {
+          return `${yNum}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+        }
+      }
+
+      // MMM DD, YYYY (e.g. Jan 17, 2027)
+      const mdyMonth = trimmed.match(/(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})(?:,?\s*(\d{2,4}))?/i);
+      if (mdyMonth) {
+        const mNum = MONTH_MAP[mdyMonth[1].toLowerCase()];
+        const dNum = parseInt(mdyMonth[2], 10);
+        let yNum = mdyMonth[3] ? parseInt(mdyMonth[3], 10) : new Date().getFullYear();
+        if (yNum < 100) yNum += 2000;
+        if (mNum && dNum >= 1 && dNum <= 31) {
+          return `${yNum}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+        }
+      }
+
+      // Embedded numeric DD/MM/YYYY, YYYY/MM/DD, DD-MM-YY
+      const numMatch = trimmed.match(/(\d{1,4})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})/);
       if (numMatch) {
         let [_, p1, p2, p3] = numMatch;
         if (p1.length === 4) return `${p1}-${p2.padStart(2, '0')}-${p3.padStart(2, '0')}`;
         const y = p3.length === 2 ? '20' + p3 : p3;
         return `${y}-${p2.padStart(2, '0')}-${p1.padStart(2, '0')}`;
       }
+
       const d = new Date(trimmed);
       if (!isNaN(d.getTime())) {
-        return d.toISOString().slice(0, 10);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       }
       return null;
     }
 
-    function parseExamTimeTo24(timeStr) {
-      if (!timeStr) return '10:00';
-      const m = timeStr.trim().match(/(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/i);
-      if (!m) return '10:00';
+    function parseExamTimeTo24(timeStr, fallback = '10:00') {
+      if (timeStr === null || timeStr === undefined || timeStr === '') return fallback;
+      if (typeof timeStr === 'number' && !isNaN(timeStr)) {
+        if (timeStr >= 0 && timeStr < 1) {
+          const totalMin = Math.round(timeStr * 1440);
+          const hh = Math.floor(totalMin / 60) % 24;
+          const mm = totalMin % 60;
+          return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+        }
+        return fallback;
+      }
+      const str = String(timeStr).trim();
+      const m = str.match(/(\d{1,2})[:.](\d{2})(?:\s*(AM|PM))?/i);
+      if (!m) return fallback;
       let h = parseInt(m[1], 10);
       const min = m[2];
       const ampm = m[3] ? m[3].toUpperCase() : null;
@@ -2619,7 +2684,203 @@
       return `${String(h).padStart(2, '0')}:${min}`;
     }
 
+    function parseExamTimeRange(rawRange, defaultStart = '10:00', defaultEnd = '12:00') {
+      if (rawRange === null || rawRange === undefined || rawRange === '') {
+        return { startTime: defaultStart, endTime: defaultEnd, matched: false };
+      }
+      const str = String(rawRange).trim();
+      const rangeRegex = /(\d{1,2}[:.]\d{2}\s*(?:AM|PM)?)\s*(?:[\-\–~]+|\bto\b)\s*(\d{1,2}[:.]\d{2}\s*(?:AM|PM)?)/i;
+      const m = str.match(rangeRegex);
+      if (m) {
+        let startTime = parseExamTimeTo24(m[1], defaultStart);
+        let endTime = parseExamTimeTo24(m[2], defaultEnd);
+        const sH = parseInt(startTime.split(':')[0], 10);
+        const eH = parseInt(endTime.split(':')[0], 10);
+        // Handle omitted PM on end time like "2:00 PM - 4:00"
+        if (eH < sH && eH + 12 <= 23 && !/AM/i.test(m[2])) {
+          endTime = `${String(eH + 12).padStart(2, '0')}:${endTime.split(':')[1]}`;
+        }
+        return { startTime, endTime, matched: true };
+      }
+      const single = str.match(/(\d{1,2}[:.]\d{2}\s*(?:AM|PM)?)/i);
+      if (single) {
+        const startTime = parseExamTimeTo24(single[1], defaultStart);
+        const [sh, sm] = startTime.split(':').map(Number);
+        const endTime = `${String((sh + 2) % 24).padStart(2, '0')}:${String(sm).padStart(2, '0')}`;
+        return { startTime, endTime, matched: true };
+      }
+      return { startTime: defaultStart, endTime: defaultEnd, matched: false };
+    }
+
     var ExamParser = {
+      COURSE_SKIP_WORDS: new Set([
+        'FALL', 'SPRING', 'SUMMER', 'ROOM', 'LAB', 'AUDI', 'AUD', 'SLOT', 'BATCH',
+        'YEAR', 'PAGE', 'DATE', 'TIME', 'EXAM', 'WEEK', 'HALL', 'SEU',
+        'PC', 'RM', 'CR', 'UB', 'AB', 'MB', 'BLD', 'FLR'
+      ]),
+
+      normalizeSectionToken(tok) {
+        if (tok === null || tok === undefined) return '';
+        let s = String(tok).trim().toUpperCase();
+        s = s.replace(/^(?:SEC(?:TION)?)\s*[:.\-#]?\s*/i, '').replace(/[()\[\]]/g, '').trim();
+        if (!s || /^(?:N\/?A|NONE|NULL|-+)$/.test(s)) return '';
+        if (/^(?:ALL|ANY|\*)$/.test(s)) return 'ALL';
+        // Normalize "01" -> "1", "02" -> "2"
+        s = s.replace(/^0+(\d+)$/, '$1');
+        return s;
+      },
+
+      parseSectionTokens(secRaw) {
+        if (secRaw === null || secRaw === undefined || secRaw === '') return [];
+        const raw = String(secRaw).trim();
+        if (!raw) return [];
+        if (/^(?:ALL(?:\s+SEC(?:TIONS?)?)?|\*)$/i.test(raw)) return ['ALL'];
+
+        const tokens = [];
+        // Split on comma, ampersand, plus, slash, or whitespace around "and"
+        const parts = raw
+          .replace(/^(?:SEC(?:TION)?S?)\s*[:.\-#]?\s*/i, '')
+          .split(/\s*(?:[,&+\/;]|\band\b)\s*/i)
+          .map(p => p.trim())
+          .filter(Boolean);
+
+        parts.forEach(part => {
+          // Support numeric ranges like "1-3" or "1 to 3"
+          const rangeM = part.match(/^0*(\d{1,2})\s*(?:[\-\–~]|\bto\b)\s*0*(\d{1,2})$/i);
+          if (rangeM) {
+            const a = parseInt(rangeM[1], 10);
+            const b = parseInt(rangeM[2], 10);
+            if (b >= a && (b - a) <= 25) {
+              for (let k = a; k <= b; k++) tokens.push(String(k));
+              return;
+            }
+          }
+          const norm = this.normalizeSectionToken(part);
+          if (norm) tokens.push(norm);
+        });
+
+        return [...new Set(tokens)];
+      },
+
+      extractCourseAndSections(rawCourseText, explicitSecText = '') {
+        const src = String(rawCourseText || '').trim();
+        const matches = [];
+        const globalRegex = /\b([A-Z]{2,5})\s*[-\s]?\s*(\d{3,4})(?:\.(\d{1,2}|[A-Z])|-(\d{1,2}))?\b/gi;
+        let m;
+        while ((m = globalRegex.exec(src)) !== null) {
+          const dept = m[1].toUpperCase();
+          if (this.COURSE_SKIP_WORDS.has(dept)) continue;
+          const baseCode = dept + m[2];
+          const inlineSec = m[3] || m[4] || '';
+          const secs = [...this.parseSectionTokens(inlineSec)];
+
+          // Also scan inline parenthesized/bracketed/Sec: tokens in the source string
+          // (Only apply source-wide Sec extraction when single course is in rawCourseText)
+          matches.push({ baseCode, secs, matchedRaw: m[0] });
+        }
+
+        if (!matches.length) return [];
+
+        const explicitTokens = this.parseSectionTokens(explicitSecText);
+        // Check inline "Sec: 1" / "Section 2" / "(1)" / "[2]" if single course on source
+        let inlineExtra = [];
+        if (matches.length === 1) {
+          const secKw = src.match(/(?:\bSec(?:tion)?s?\s*[:.\-#]?\s*\(?([0-9A-Za-z]+(?:\s*[,&+\/\-]\s*[0-9A-Za-z]+)*)\)?)/i);
+          if (secKw) inlineExtra = inlineExtra.concat(this.parseSectionTokens(secKw[1]));
+          const parenSec = src.match(/[\(\[]\s*(?:Sec(?:tion)?\s*[:.\-#]?\s*)?(\d{1,2}|[A-Z])\s*[\)\]]/i);
+          if (parenSec) inlineExtra = inlineExtra.concat(this.parseSectionTokens(parenSec[1]));
+        }
+
+        return matches.map(entry => {
+          const combined = [...new Set([...entry.secs, ...inlineExtra, ...explicitTokens])];
+          return {
+            baseCode: entry.baseCode,
+            sections: combined,
+            matchedRaw: entry.matchedRaw
+          };
+        });
+      },
+
+      matchRegisteredCourse(baseCode, parsedSections, registeredCourses) {
+        const courses = registeredCourses || (activeSemester && activeSemester.courses) || [];
+        const candidates = courses.filter(c => {
+          const clean = (c.code || (c.codeWithSec ? c.codeWithSec.split('.')[0] : '') || '').replace(/[\s\-]+/g, '').toUpperCase();
+          return clean === baseCode;
+        });
+
+        if (!candidates.length) {
+          return { matchedCourse: null, isMatched: false, sameCourseDiffSec: false, matchReason: 'not-enrolled' };
+        }
+
+        const getCourseSec = c => this.normalizeSectionToken(
+          c.section || (c.codeWithSec && c.codeWithSec.includes('.') ? c.codeWithSec.split('.')[1] : '')
+        );
+
+        if (parsedSections && parsedSections.length > 0) {
+          if (parsedSections.includes('ALL')) {
+            return { matchedCourse: candidates[0], isMatched: true, sameCourseDiffSec: false, matchReason: 'all-sections' };
+          }
+          const exact = candidates.find(c => {
+            const cSec = getCourseSec(c);
+            return !cSec || parsedSections.includes(cSec);
+          });
+          if (exact) {
+            return { matchedCourse: exact, isMatched: true, sameCourseDiffSec: false, matchReason: 'exact-section' };
+          }
+          return { matchedCourse: null, isMatched: false, sameCourseDiffSec: true, matchReason: 'different-section' };
+        }
+
+        // No section specified in exam notice -> applies to enrolled course
+        return { matchedCourse: candidates[0], isMatched: true, sameCourseDiffSec: false, matchReason: 'course-wide' };
+      },
+
+      buildExamEntry(opts) {
+        const {
+          id, baseCode, parsedSections = [], title = '', date = '2027-01-17',
+          startTime = '10:00', endTime = '12:00', room = 'PC-422', type = 'Final',
+          registeredCourses
+        } = opts;
+
+        const match = this.matchRegisteredCourse(baseCode, parsedSections, registeredCourses);
+        const mc = match.matchedCourse;
+        const mcSec = mc ? this.normalizeSectionToken(mc.section || (mc.codeWithSec ? mc.codeWithSec.split('.')[1] : '')) : '';
+
+        let normCode;
+        let finalSec;
+        if (mc) {
+          finalSec = mcSec || parsedSections[0] || '';
+          normCode = mc.codeWithSec || (finalSec ? `${baseCode}.${finalSec}` : baseCode);
+        } else {
+          finalSec = parsedSections.join(',');
+          normCode = parsedSections.length ? `${baseCode}.${parsedSections[0]}` : baseCode;
+        }
+
+        const resolvedTitle = title || (mc && mc.title) || '';
+        const cleanRoom = String(room || 'PC-422').trim().replace(/\s+/g, '-').toUpperCase() || 'PC-422';
+
+        return {
+          id: id || ('ex-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5)),
+          courseCode: normCode,
+          code: normCode,
+          baseCode,
+          section: finalSec,
+          parsedSections,
+          courseTitle: resolvedTitle,
+          title: resolvedTitle,
+          date,
+          examDate: date,
+          startTime,
+          start: startTime,
+          endTime,
+          end: endTime,
+          room: cleanRoom,
+          type,
+          isMatched: match.isMatched,
+          sameCourseDiffSec: match.sameCourseDiffSec,
+          matchReason: match.matchReason
+        };
+      },
+
       parseJson(json, registeredCourses) {
         if (!json) return [];
         let data = json;
@@ -2640,40 +2901,36 @@
 
         rawList.forEach(item => {
           if (!item) return;
-          const rawCode = (item.courseCode || item.code || item.course || '').replace(/\s+/g, '').toUpperCase();
-          if (!rawCode) return;
+          const rawCodeStr = String(item.courseCode || item.code || item.course || '').trim();
+          const explicitSec = item.section || item.sec || '';
+          const extracted = this.extractCourseAndSections(rawCodeStr, explicitSec);
+          const baseCode = extracted.length ? extracted[0].baseCode : rawCodeStr.replace(/\s+/g, '').toUpperCase().split('.')[0];
+          if (!baseCode) return;
 
-          const baseCode = rawCode.split('.')[0];
-          const matchedCourse = courses.find(c => {
-            const clean = (c.code || '').replace(/\s+/g, '').toUpperCase();
-            const cleanSec = (c.codeWithSec || '').replace(/\s+/g, '').toUpperCase();
-            return clean === baseCode || cleanSec === rawCode || cleanSec.startsWith(baseCode);
-          });
+          const parsedSections = extracted.length ? extracted[0].sections : this.parseSectionTokens(explicitSec);
+          const date = normalizeExamDateStr(item.date || item.examDate) || String(item.date || item.examDate || '2027-01-17');
+          let startTime, endTime;
+          if (item.time && !item.startTime && !item.start) {
+            const tr = parseExamTimeRange(item.time);
+            startTime = tr.startTime;
+            endTime = tr.endTime;
+          } else {
+            startTime = parseExamTimeTo24(item.startTime || item.start || item.time || '10:00');
+            endTime = parseExamTimeTo24(item.endTime || item.end || '12:00');
+          }
 
-          const normCode = matchedCourse ? (matchedCourse.codeWithSec || rawCode) : rawCode;
-          const title = item.courseTitle || item.title || (matchedCourse ? matchedCourse.title : '');
-          const date = normalizeExamDateStr(item.date || item.examDate) || (item.date || item.examDate || '2027-01-17');
-          const startTime = parseExamTimeTo24(item.startTime || item.start || item.time || '10:00');
-          const endTime = parseExamTimeTo24(item.endTime || item.end || '12:00');
-          const room = (item.room || item.roomNo || 'PC-422').replace(/\s+/, '-').toUpperCase();
-          const type = item.type || item.examType || 'Final';
-
-          results.push({
-            id: item.id || ('exam-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5)),
-            courseCode: normCode,
-            code: normCode,
-            courseTitle: title,
-            title,
+          results.push(this.buildExamEntry({
+            id: item.id,
+            baseCode,
+            parsedSections,
+            title: item.courseTitle || item.title || '',
             date,
-            examDate: date,
             startTime,
-            start: startTime,
             endTime,
-            end: endTime,
-            room,
-            type,
-            isMatched: Boolean(matchedCourse)
-          });
+            room: item.room || item.roomNo || 'PC-422',
+            type: item.type || item.examType || 'Final',
+            registeredCourses: courses
+          }));
         });
 
         return results;
@@ -2688,15 +2945,15 @@
         let currentEnd = '12:00';
         const isMidterm = /midterm/i.test(text);
 
-        const dateRegex = /(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s*\d{4}?)/i;
-        const timeRegex = /(\d{1,2}:\d{2}\s*(?:AM|PM)?)\s*[\-\–to]+\s*(\d{1,2}:\d{2}\s*(?:AM|PM)?)/i;
-        const codeRegex = /\b([A-Z]{2,5})\s*(\d{3,4})(?:\.(\d+))?\b/i;
-        const roomRegex = /(?:Room\s*#?|PC\s*[\-\:]?\s*|Lab\s*[\-\:]?\s*|Audi\s*[\-\:]?\s*)([A-Za-z0-9\-]+)/i;
+        const dateRegex = /(\d{1,4}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}|(?:\d{1,2}[\s\-\/]+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:[\s,]+\d{1,2})?,?\s*\d{2,4}?)/i;
+        const timeRegex = /(\d{1,2}[:.]\d{2}\s*(?:AM|PM)?)\s*(?:[\-\–~]+|\bto\b)\s*(\d{1,2}[:.]\d{2}\s*(?:AM|PM)?)/i;
+        const codeRegex = /\b([A-Z]{2,5})\s*[-\s]?\s*(\d{3,4})(?:\.(\d{1,2}|[A-Z])|-(\d{1,2}))?\b/i;
+        const roomRegex = /(?:Room\s*#?\s*:?\s*|PC\s*[\-\:]?\s*|Lab\s*[\-\:]?\s*|Audi(?:torium)?\s*[\-\:]?\s*)([A-Za-z0-9\-]+)/i;
 
         const courses = registeredCourses || (activeSemester && activeSemester.courses) || [];
 
         for (const line of lines) {
-          // Skip header banner lines
+          // Skip header banner lines unless they carry an inline date
           if (/routine|controller|southeast\s*university|office\s*of/i.test(line)) {
             continue;
           }
@@ -2708,88 +2965,345 @@
 
           const tm = line.match(timeRegex);
           if (tm && (/slot/i.test(line) || /time/i.test(line) || !codeRegex.test(line))) {
-            currentStart = parseExamTimeTo24(tm[1]);
-            currentEnd = parseExamTimeTo24(tm[2]);
+            const tr = parseExamTimeRange(tm[0], currentStart, currentEnd);
+            currentStart = tr.startTime;
+            currentEnd = tr.endTime;
           }
 
-          const cm = line.match(codeRegex);
-          if (cm) {
-            const dept = cm[1].toUpperCase();
-            const num = cm[2];
-            const sec = cm[3] || null;
+          if (!codeRegex.test(line)) continue;
 
-            // Skip seasonal words
-            if (dept === 'FALL' || dept === 'SPRING' || dept === 'SUMMER') {
-              continue;
-            }
+          const rm = line.match(roomRegex);
+          let room = 'PC-422';
+          let lineForCourse = line;
+          if (rm) {
+            const matchedStr = rm[0].toUpperCase();
+            room = matchedStr.startsWith('PC') ? matchedStr.replace(/\s+/, '-') : rm[1].toUpperCase();
+            lineForCourse = line.replace(rm[0], ' ');
+          }
 
-            const baseCode = dept + num;
-            const fullCode = sec ? `${baseCode}.${sec}` : baseCode;
-
-            let examDate = currentDate;
-            let lineStart = currentStart;
-            let lineEnd = currentEnd;
-
-            const lineDm = line.match(dateRegex);
-            if (lineDm && !line.toLowerCase().startsWith('date')) {
-              examDate = normalizeExamDateStr(lineDm[0]) || examDate;
-            }
-
-            const lineTm = line.match(timeRegex);
-            if (lineTm) {
-              lineStart = parseExamTimeTo24(lineTm[1]);
-              lineEnd = parseExamTimeTo24(lineTm[2]);
-            }
-
-            const rm = line.match(roomRegex);
-            let room = 'PC-422';
-            if (rm) {
-              const matchedStr = rm[0].toUpperCase();
-              room = matchedStr.startsWith('PC') ? matchedStr.replace(/\s+/, '-') : matchedStr;
-            }
-
-            const titleMatch = line.match(/\(([^)]+)\)/);
-            let title = titleMatch ? titleMatch[1].trim() : '';
-
-            if (!title && line.includes('\t')) {
-              const parts = line.split('\t');
-              if (parts.length >= 2 && parts[1].length > 2) {
-                title = parts[1].trim();
+          // Detect explicit standalone section token in tab-delimited rows (e.g. from Excel copy-paste)
+          let tabExplicitSec = '';
+          let tabTitle = '';
+          if (line.includes('\t')) {
+            const cols = line.split('\t').map(c => c.trim()).filter(Boolean);
+            for (let idx = 1; idx < cols.length; idx++) {
+              const col = cols[idx];
+              if (!tabExplicitSec && /^(?:(?:sec(?:tion)?\s*[:.\-#]?\s*)?(\d{1,2}|[A-Z])(?:\s*[,&+\/\-]\s*(\d{1,2}|[A-Z]))*|all)$/i.test(col) && !dateRegex.test(col) && !timeRegex.test(col)) {
+                tabExplicitSec = col;
+              } else if (!tabTitle && col.length > 3 && !codeRegex.test(col) && !dateRegex.test(col) && !timeRegex.test(col) && !roomRegex.test(col)) {
+                tabTitle = col;
               }
             }
+          }
 
-            const matchedCourse = courses.find(c => {
-              const clean = (c.code || '').replace(/\s+/g, '').toUpperCase();
-              const cleanSec = (c.codeWithSec || '').replace(/\s+/g, '').toUpperCase();
-              return clean === baseCode || cleanSec === fullCode || cleanSec.startsWith(baseCode);
-            });
+          const extractedList = this.extractCourseAndSections(lineForCourse, tabExplicitSec);
+          if (!extractedList.length) continue;
 
-            if (matchedCourse && !title && matchedCourse.title) {
-              title = matchedCourse.title;
-            }
+          let examDate = currentDate;
+          let lineStart = currentStart;
+          let lineEnd = currentEnd;
 
-            const normCourseCode = matchedCourse ? (matchedCourse.codeWithSec || fullCode) : fullCode;
+          const lineDm = line.match(dateRegex);
+          if (lineDm && !line.toLowerCase().startsWith('date')) {
+            examDate = normalizeExamDateStr(lineDm[0]) || examDate;
+          }
 
-            results.push({
-              id: 'ex-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
-              courseCode: normCourseCode,
-              code: normCourseCode,
-              courseTitle: title || (matchedCourse ? matchedCourse.title : ''),
-              title: title || (matchedCourse ? matchedCourse.title : ''),
+          const lineTm = line.match(timeRegex);
+          if (lineTm) {
+            const tr = parseExamTimeRange(lineTm[0], lineStart, lineEnd);
+            lineStart = tr.startTime;
+            lineEnd = tr.endTime;
+          }
+
+          const titleMatch = line.match(/\(([^)]+)\)/);
+          let title = (titleMatch && !/^\s*(?:sec|section|\d+)\s*$/i.test(titleMatch[1]))
+            ? titleMatch[1].trim()
+            : tabTitle;
+
+          extractedList.forEach(item => {
+            results.push(this.buildExamEntry({
+              baseCode: item.baseCode,
+              parsedSections: item.sections,
+              title,
               date: examDate || '2027-01-17',
-              examDate: examDate || '2027-01-17',
               startTime: lineStart,
-              start: lineStart,
               endTime: lineEnd,
-              end: lineEnd,
               room,
               type: isMidterm ? 'Midterm' : 'Final',
-              isMatched: Boolean(matchedCourse)
-            });
-          }
+              registeredCourses: courses
+            }));
+          });
         }
 
         return results;
+      },
+
+      parseXlsx(input, registeredCourses) {
+        if (!input) return [];
+        const XLSXLib = (typeof window !== 'undefined' && window.XLSX) || (typeof globalThis !== 'undefined' && globalThis.XLSX);
+        if (!XLSXLib || typeof XLSXLib.read !== 'function') {
+          console.warn('SheetJS XLSX library is not loaded');
+          return [];
+        }
+
+        let wb;
+        try {
+          if (typeof input === 'string') {
+            wb = XLSXLib.read(input, { type: 'string', raw: false });
+          } else if (input.SheetNames && input.Sheets) {
+            wb = input;
+          } else {
+            const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+            if (!bytes.byteLength) return [];
+            wb = XLSXLib.read(bytes, { type: 'array', raw: false });
+          }
+        } catch(e) {
+          console.warn('XLSX read failed:', e);
+          return [];
+        }
+
+        if (!wb || !wb.SheetNames || !wb.SheetNames.length) return [];
+        const courses = registeredCourses || (activeSemester && activeSemester.courses) || [];
+        const allResults = [];
+
+        const cellToInfo = (cell) => {
+          if (!cell) return { text: '', raw: null, dateStr: null, timeStr: null };
+          let dateStr = null;
+          let timeStr = null;
+          let text = '';
+
+          if (cell.t === 'n' && typeof cell.v === 'number') {
+            if (cell.v >= 25000 && cell.v <= 90000 && (XLSXLib.SSF.is_date(cell.z || '') || (cell.w && /[\/\-]/.test(cell.w)))) {
+              dateStr = normalizeExamDateStr(cell.v);
+            } else if (cell.v >= 0 && cell.v < 1 && (XLSXLib.SSF.is_date(cell.z || '') || (cell.w && /[:.]/.test(cell.w)))) {
+              timeStr = parseExamTimeTo24(cell.v);
+            }
+            text = dateStr || timeStr || (cell.w !== undefined ? String(cell.w).trim() : String(cell.v).trim());
+          } else if (cell.t === 'd' && cell.v instanceof Date) {
+            dateStr = normalizeExamDateStr(cell.v);
+            text = dateStr || String(cell.w || '');
+          } else {
+            text = String(cell.w !== undefined ? cell.w : (cell.v !== undefined ? cell.v : '')).trim();
+          }
+
+          return { text, raw: cell.v, dateStr, timeStr };
+        };
+
+        const detectHeaderRow = (grid) => {
+          let bestIdx = -1;
+          let bestScore = 0;
+          let bestMap = null;
+          const limit = Math.min(grid.length, 35);
+
+          for (let r = 0; r < limit; r++) {
+            const row = grid[r];
+            const map = {
+              codeIdx: -1, secIdx: -1, titleIdx: -1, dateIdx: -1,
+              dayIdx: -1, timeIdx: -1, startIdx: -1, endIdx: -1,
+              roomIdx: -1, typeIdx: -1
+            };
+            let score = 0;
+
+            row.forEach((cell, c) => {
+              const h = cell.text.toLowerCase().replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+              if (!h) return;
+
+              if (map.codeIdx === -1 && /^(?:course\s*code|course\s*id|sub(?:ject)?\s*code|course\s*(?:no|#|&\s*sec(?:tion)?)|code)$/.test(h)) {
+                map.codeIdx = c; score += 3;
+              } else if (map.secIdx === -1 && /^(?:sec(?:tion)?\.?|sec(?:tion)?\s*no\.?|course\s*sec(?:tion)?)$/.test(h)) {
+                map.secIdx = c; score += 3;
+              } else if (map.titleIdx === -1 && /^(?:course\s*title|course\s*name|title|subject(?:\s*name)?)$/.test(h)) {
+                map.titleIdx = c; score += 2;
+              } else if (map.dateIdx === -1 && /^(?:exam\s*date|date|date\s*[&\/]\s*day|day\s*[&\/]\s*date)$/.test(h)) {
+                map.dateIdx = c; score += 3;
+              } else if (map.dayIdx === -1 && /^(?:day|exam\s*day|week\s*day)$/.test(h)) {
+                map.dayIdx = c; score += 1;
+              } else if (map.startIdx === -1 && /^(?:start\s*time|start|from)$/.test(h)) {
+                map.startIdx = c; score += 2;
+              } else if (map.endIdx === -1 && /^(?:end\s*time|end|to)$/.test(h)) {
+                map.endIdx = c; score += 2;
+              } else if (map.timeIdx === -1 && /^(?:exam\s*time|time\s*slot|slot|time|duration|schedule)$/.test(h)) {
+                map.timeIdx = c; score += 3;
+              } else if (map.roomIdx === -1 && /^(?:room(?:\s*no\.?)?|exam\s*room|venue|hall|location|classroom)$/.test(h)) {
+                map.roomIdx = c; score += 2;
+              } else if (map.typeIdx === -1 && /^(?:exam\s*type|type)$/.test(h)) {
+                map.typeIdx = c; score += 1;
+              } else if (map.codeIdx === -1 && h === 'course') {
+                map.codeIdx = c; score += 2;
+              }
+            });
+
+            if (map.codeIdx !== -1 && score > bestScore && score >= 4) {
+              bestScore = score;
+              bestIdx = r;
+              bestMap = map;
+            }
+          }
+
+          return { headerRowIdx: bestIdx, colMap: bestMap };
+        };
+
+        wb.SheetNames.forEach(sheetName => {
+          const ws = wb.Sheets[sheetName];
+          if (!ws || !ws['!ref']) return;
+          const range = XLSXLib.utils.decode_range(ws['!ref']);
+          const numRows = range.e.r - range.s.r + 1;
+          const numCols = range.e.c - range.s.c + 1;
+
+          const grid = Array.from({ length: numRows }, (_, rOff) =>
+            Array.from({ length: numCols }, (_, cOff) => {
+              const addr = XLSXLib.utils.encode_cell({ r: range.s.r + rOff, c: range.s.c + cOff });
+              return cellToInfo(ws[addr]);
+            })
+          );
+
+          // Expand Excel merged cells so vertically/horizontally merged dates & slots apply to every row
+          (ws['!merges'] || []).forEach(merge => {
+            const srcR = merge.s.r - range.s.r;
+            const srcC = merge.s.c - range.s.c;
+            if (srcR < 0 || srcR >= numRows || srcC < 0 || srcC >= numCols) return;
+            const srcVal = grid[srcR][srcC];
+            if (!srcVal || !srcVal.text) return;
+
+            for (let r = merge.s.r; r <= merge.e.r; r++) {
+              for (let c = merge.s.c; c <= merge.e.c; c++) {
+                const rr = r - range.s.r;
+                const cc = c - range.s.c;
+                if (rr >= 0 && rr < numRows && cc >= 0 && cc < numCols && !grid[rr][cc].text) {
+                  grid[rr][cc] = { ...srcVal };
+                }
+              }
+            }
+          });
+
+          const sheetBannerText = grid.slice(0, 8).map(row => row.map(c => c.text).join(' ')).join(' ') + ' ' + sheetName;
+          const sheetDefaultType = /midterm/i.test(sheetBannerText) ? 'Midterm' : 'Final';
+          const sheetNameDate = normalizeExamDateStr(sheetName);
+
+          const { headerRowIdx, colMap } = detectHeaderRow(grid);
+
+          if (headerRowIdx !== -1 && colMap) {
+            let lastDate = sheetNameDate || null;
+            let lastStart = '10:00';
+            let lastEnd = '12:00';
+
+            for (let r = 0; r < headerRowIdx; r++) {
+              const bannerLine = grid[r].map(c => c.text).filter(Boolean).join(' ');
+              const bd = normalizeExamDateStr(bannerLine);
+              if (bd) lastDate = bd;
+              const bt = parseExamTimeRange(bannerLine, lastStart, lastEnd);
+              if (bt.matched) { lastStart = bt.startTime; lastEnd = bt.endTime; }
+            }
+
+            for (let r = headerRowIdx + 1; r < grid.length; r++) {
+              const row = grid[r];
+              const nonEmptyTexts = row.map(c => c.text).filter(Boolean);
+              if (!nonEmptyTexts.length) continue;
+
+              const joinedRow = nonEmptyTexts.join(' ');
+              const codeCellText = colMap.codeIdx >= 0 ? row[colMap.codeIdx].text : '';
+              const secCellText = colMap.secIdx >= 0 ? row[colMap.secIdx].text : '';
+              const titleCellText = colMap.titleIdx >= 0 ? row[colMap.titleIdx].text : '';
+
+              // Skip repeated header rows inside long sheets
+              if (codeCellText && /^(?:course\s*code|course|code)$/i.test(codeCellText.trim())) {
+                continue;
+              }
+
+              const extracted = this.extractCourseAndSections(codeCellText, secCellText)
+                .concat(!codeCellText && titleCellText ? this.extractCourseAndSections(titleCellText, secCellText) : []);
+
+              if (!extracted.length) {
+                // Check if this is a group divider / subheader row carrying a new date or time slot
+                const rowDate = normalizeExamDateStr(joinedRow);
+                if (rowDate) lastDate = rowDate;
+                const rowTime = parseExamTimeRange(joinedRow, lastStart, lastEnd);
+                if (rowTime.matched) { lastStart = rowTime.startTime; lastEnd = rowTime.endTime; }
+                continue;
+              }
+
+              // Resolve date
+              let rowDate = null;
+              if (colMap.dateIdx >= 0) {
+                const dc = row[colMap.dateIdx];
+                rowDate = dc.dateStr || normalizeExamDateStr(dc.text);
+              }
+              if (rowDate) lastDate = rowDate;
+              else rowDate = lastDate || '2027-01-17';
+
+              // Resolve time
+              let startTime = lastStart;
+              let endTime = lastEnd;
+              let foundTime = false;
+              if (colMap.startIdx >= 0 && row[colMap.startIdx].text) {
+                const sc = row[colMap.startIdx];
+                startTime = sc.timeStr || parseExamTimeTo24(sc.text, lastStart);
+                foundTime = true;
+              }
+              if (colMap.endIdx >= 0 && row[colMap.endIdx].text) {
+                const ec = row[colMap.endIdx];
+                endTime = ec.timeStr || parseExamTimeTo24(ec.text, lastEnd);
+                foundTime = true;
+              }
+              if (!foundTime && colMap.timeIdx >= 0 && row[colMap.timeIdx].text) {
+                const tc = row[colMap.timeIdx];
+                if (tc.timeStr) {
+                  startTime = tc.timeStr;
+                  const [sh, sm] = startTime.split(':').map(Number);
+                  endTime = `${String((sh + 2) % 24).padStart(2, '0')}:${String(sm).padStart(2, '0')}`;
+                  foundTime = true;
+                } else {
+                  const tr = parseExamTimeRange(tc.text, lastStart, lastEnd);
+                  if (tr.matched) {
+                    startTime = tr.startTime;
+                    endTime = tr.endTime;
+                    foundTime = true;
+                  }
+                }
+              }
+              if (foundTime) {
+                lastStart = startTime;
+                lastEnd = endTime;
+              }
+
+              const room = (colMap.roomIdx >= 0 && row[colMap.roomIdx].text) ? row[colMap.roomIdx].text : 'PC-422';
+              const examType = (colMap.typeIdx >= 0 && row[colMap.typeIdx].text)
+                ? (/mid/i.test(row[colMap.typeIdx].text) ? 'Midterm' : 'Final')
+                : sheetDefaultType;
+
+              extracted.forEach(item => {
+                allResults.push(this.buildExamEntry({
+                  baseCode: item.baseCode,
+                  parsedSections: item.sections,
+                  title: titleCellText,
+                  date: rowDate,
+                  startTime,
+                  endTime,
+                  room,
+                  type: examType,
+                  registeredCourses: courses
+                }));
+              });
+            }
+          } else {
+            // Headerless or banner-text sheet fallback
+            const textLines = grid
+              .map(row => row.map(c => c.text).filter(Boolean).join('\t'))
+              .filter(Boolean)
+              .join('\n');
+            const fallbackParsed = this.parseText(textLines, courses);
+            allResults.push(...fallbackParsed);
+          }
+        });
+
+        // Deduplicate exact (courseCode + section + date + startTime) entries across sheets
+        const seen = new Set();
+        return allResults.filter(ex => {
+          const key = `${ex.baseCode || ex.courseCode}|${ex.section}|${ex.date}|${ex.startTime}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
       },
 
       async parsePdf(arrayBuffer, registeredCourses) {
@@ -2803,8 +3317,21 @@
             for (let i = 1; i <= pdf.numPages; i++) {
               const page = await pdf.getPage(i);
               const textContent = await page.getTextContent();
-              const pageText = textContent.items.map(item => item.str).join(' ');
-              fullText += pageText + '\n';
+              // Reconstruct lines using Y-coordinates so course + section stay grouped per row
+              const items = textContent.items || [];
+              let lastY = null;
+              const lineBuf = [];
+              items.forEach(item => {
+                const y = item.transform ? Math.round(item.transform[5]) : null;
+                if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+                  lineBuf.push('\n');
+                } else if (lineBuf.length) {
+                  lineBuf.push(' ');
+                }
+                lineBuf.push(item.str);
+                if (y !== null) lastY = y;
+              });
+              fullText += lineBuf.join('') + '\n';
             }
             return this.parseText(fullText, registeredCourses);
           } catch(e) {
@@ -3139,13 +3666,15 @@
       const dashExamCountdown = document.getElementById('dashExamCountdown');
       const dashNextExamTitle = document.getElementById('dashNextExamTitle');
       if (nextExamObj) {
-        if (stripExamTime) stripExamTime.textContent = nextExamObj.countdown.short;
+        const shortCd = nextExamObj.countdownShort || (typeof nextExamObj.countdown === 'object' ? nextExamObj.countdown.short : nextExamObj.countdown);
+        const fullCd = typeof nextExamObj.countdown === 'string' ? nextExamObj.countdown : (nextExamObj.countdown && nextExamObj.countdown.text) || shortCd;
+        if (stripExamTime) stripExamTime.textContent = shortCd;
         if (stripExamMeta) stripExamMeta.textContent = `${nextExamObj.exam.courseCode || nextExamObj.exam.code} @ ${nextExamObj.exam.room}`;
-        if (dashExamCountdown) dashExamCountdown.textContent = nextExamObj.countdown.text;
+        if (dashExamCountdown) dashExamCountdown.textContent = fullCd;
         if (dashNextExamTitle) dashNextExamTitle.textContent = nextExamObj.exam.title || nextExamObj.exam.courseTitle || 'Exam';
       } else {
         if (stripExamTime) stripExamTime.textContent = 'No Exam';
-        if (stripExamMeta) stripExamMeta.textContent = 'Upload PDF';
+        if (stripExamMeta) stripExamMeta.textContent = 'Upload XLSX / PDF';
       }
 
       // Next Off-Day Chip
@@ -3884,7 +4413,7 @@
       const exams = ExamManager.getAllExams();
       if (exBox) {
         if (!exams.length) {
-          exBox.innerHTML = `<div class="glass-card rounded-2xl p-6 text-center text-xs" style="color: var(--text-muted);">No exams matched yet. Tap <strong>📄 Exam PDF</strong> to import.</div>`;
+          exBox.innerHTML = `<div class="glass-card rounded-2xl p-6 text-center text-xs" style="color: var(--text-muted);">No exams matched yet. Tap <strong>📊 Upload XLSX / PDF</strong> to import.</div>`;
         } else {
           exBox.innerHTML = exams.map(ex => {
             const dt = new Date(`${ex.date || ex.examDate}T${ex.start || ex.startTime || '10:00'}:00`);
@@ -3894,13 +4423,17 @@
               <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-rose-500 space-y-2">
                 <div class="flex items-start justify-between gap-2">
                   <div>
-                    <div class="flex items-center gap-1.5">
+                    <div class="flex items-center gap-1.5 flex-wrap">
                       <span class="font-mono text-xs font-extrabold text-rose-400">${ex.courseCode || ex.code}</span>
+                      ${ex.section ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300">Sec ${ex.section}</span>` : ''}
                       <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400">${ex.type || ex.examType || 'Exam'}</span>
                     </div>
                     <div class="text-sm font-bold mt-1">${ex.courseTitle || ''}</div>
                   </div>
-                  <span class="font-mono text-[11px] font-extrabold px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-400 shrink-0">${badge}</span>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="font-mono text-[11px] font-extrabold px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-400">${badge}</span>
+                    <button onclick="deleteExamItem('${ex.id}')" class="w-6 h-6 rounded-lg glass-card-elevated text-slate-400 hover:text-rose-400 text-xs font-bold flex items-center justify-center" title="Remove Exam">✕</button>
+                  </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono pt-1.5 border-t" style="border-color: var(--border-subtle); color: var(--text-muted);">
                   <span>📅 ${ex.date || ex.examDate} • ${formatTime(ex.start || ex.startTime)}–${formatTime(ex.end || ex.endTime)}</span>
@@ -4096,12 +4629,20 @@
     }
 
     let stagedParsedExams = [];
+    let examReviewAutoInitialized = false;
 
-    function renderStagedExamReviewTable(exams) {
+    function deleteExamItem(id) {
+      ExamManager.deleteExam(id);
+      showToast('Removed exam from planner');
+    }
+
+    function renderStagedExamReviewTable(exams, isFreshParse = false) {
       stagedParsedExams = exams || [];
       const reviewSection = document.getElementById('pdfMatchedResultsSection');
       const tableBody = document.getElementById('pdfReviewTableBody');
       const badge = document.getElementById('matchedCountBadge');
+      const filterWrap = document.getElementById('examMatchFilterWrap');
+      const filterChk = document.getElementById('examFilterMatchedOnly');
 
       if (!tableBody || !reviewSection) return;
 
@@ -4112,6 +4653,23 @@
 
       reviewSection.style.display = 'block';
       const matchedCount = stagedParsedExams.filter(e => e.isMatched).length;
+
+      if (filterWrap && filterChk) {
+        if (matchedCount > 0) {
+          filterWrap.classList.remove('hidden');
+          filterWrap.classList.add('flex');
+          if (isFreshParse) {
+            filterChk.checked = true;
+            examReviewAutoInitialized = true;
+          }
+        } else {
+          filterWrap.classList.add('hidden');
+          filterWrap.classList.remove('flex');
+          filterChk.checked = false;
+        }
+      }
+
+      const showOnlyMatched = Boolean(filterChk && filterChk.checked && matchedCount > 0);
       if (badge) {
         badge.textContent = `${matchedCount} / ${stagedParsedExams.length} Matched`;
         badge.className = matchedCount > 0
@@ -4119,12 +4677,25 @@
           : 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-500/20 text-slate-400';
       }
 
-      tableBody.innerHTML = stagedParsedExams.map((ex, idx) => `
+      const indexed = stagedParsedExams
+        .map((ex, idx) => ({ ex, idx }))
+        .filter(({ ex }) => !showOnlyMatched || ex.isMatched)
+        .sort((a, b) => Number(b.ex.isMatched) - Number(a.ex.isMatched));
+
+      tableBody.innerHTML = indexed.map(({ ex, idx }) => {
+        let statusBadge = '<span class="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-slate-400">Other</span>';
+        if (ex.isMatched) {
+          const secLabel = ex.section ? `Sec ${ex.section} ✓` : 'Enrolled ✓';
+          statusBadge = `<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">${secLabel}</span>`;
+        } else if (ex.sameCourseDiffSec) {
+          statusBadge = `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold">Diff Sec</span>`;
+        }
+        return `
         <tr class="border-b border-white/5 hover:bg-white/5">
           <td class="p-2">
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
               <span class="font-mono font-extrabold ${ex.isMatched ? 'text-emerald-400' : 'text-slate-400'}">${ex.courseCode}</span>
-              ${ex.isMatched ? '<span class="text-[9px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-bold">Enrolled</span>' : '<span class="text-[9px] px-1 py-0.2 rounded bg-white/5 text-slate-400">Other</span>'}
+              ${statusBadge}
             </div>
             ${ex.courseTitle ? `<div class="text-[10px] text-slate-300 truncate max-w-[160px]">${ex.courseTitle}</div>` : ''}
           </td>
@@ -4139,22 +4710,23 @@
             <button onclick="removeStagedExamRow(${idx})" class="w-5 h-5 rounded text-slate-400 hover:text-rose-400 text-xs font-bold">✕</button>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function removeStagedExamRow(index) {
       if (stagedParsedExams && stagedParsedExams[index] !== undefined) {
         stagedParsedExams.splice(index, 1);
-        renderStagedExamReviewTable(stagedParsedExams);
+        renderStagedExamReviewTable(stagedParsedExams, false);
       }
     }
 
-    // Exam PDF / Text Matcher
+    // Exam XLSX / PDF / Text Matcher
     function processExamTextFallback() {
       const input = document.getElementById('examTextFallbackInput');
       const txt = input ? input.value.trim() : '';
       if (!txt) {
-        showToast('Please paste exam routine text or upload a routine file');
+        showToast('Please paste exam routine text or upload an XLSX / PDF file');
         return;
       }
 
@@ -4166,8 +4738,9 @@
         return;
       }
 
-      renderStagedExamReviewTable(parsed);
-      showToast(`Parsed ${parsed.length} exam slots! Review below.`);
+      renderStagedExamReviewTable(parsed, true);
+      const matchedCount = parsed.filter(e => e.isMatched).length;
+      showToast(matchedCount > 0 ? `Matched ${matchedCount} of ${parsed.length} exam slots!` : `Parsed ${parsed.length} exam slots! Review below.`);
     }
 
     function handleExamPdfUpload(event) {
@@ -4192,23 +4765,48 @@
             showToast('No valid exam entries found in JSON file', 'error');
             return;
           }
-          renderStagedExamReviewTable(parsed);
+          renderStagedExamReviewTable(parsed, true);
           showToast(`Loaded ${parsed.length} exams from JSON!`);
         };
         reader.readAsText(file);
-      } else if (fileName.endsWith('.txt')) {
+      } else if (fileName.endsWith('.txt') || fileName.endsWith('.csv')) {
         const reader = new FileReader();
         reader.onload = function(e) {
           if (statusBox) statusBox.style.display = 'none';
-          const parsed = ExamParser.parseText(e.target.result, registered);
+          const parsed = fileName.endsWith('.csv')
+            ? ExamParser.parseXlsx(e.target.result, registered)
+            : ExamParser.parseText(e.target.result, registered);
           if (!parsed.length) {
-            showToast('No valid exam entries found in text file', 'error');
+            showToast(`No valid exam entries found in ${fileName.endsWith('.csv') ? 'CSV' : 'text'} file`, 'error');
             return;
           }
-          renderStagedExamReviewTable(parsed);
-          showToast(`Parsed ${parsed.length} exams from text file!`);
+          renderStagedExamReviewTable(parsed, true);
+          const matchedCount = parsed.filter(ex => ex.isMatched).length;
+          showToast(matchedCount > 0 ? `Matched ${matchedCount} course+section slots from file!` : `Parsed ${parsed.length} exams from file!`);
         };
         reader.readAsText(file);
+      } else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+        if (statusMsg) statusMsg.textContent = `Reading Excel sheet ${file.name}...`;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          try {
+            const parsed = ExamParser.parseXlsx(e.target.result, registered);
+            if (statusBox) statusBox.style.display = 'none';
+            if (!parsed.length) {
+              showToast('No valid exam entries found in Excel (.xlsx/.xls) file', 'error');
+              return;
+            }
+            renderStagedExamReviewTable(parsed, true);
+            const matchedCount = parsed.filter(ex => ex.isMatched).length;
+            showToast(matchedCount > 0
+              ? `✅ Detected ${matchedCount} matching course + section exams out of ${parsed.length}!`
+              : `Extracted ${parsed.length} exam slots from Excel!`);
+          } catch(err) {
+            if (statusBox) statusBox.style.display = 'none';
+            showToast('Unable to parse Excel file client-side', 'error');
+          }
+        };
+        reader.readAsArrayBuffer(file);
       } else {
         // PDF or ArrayBuffer
         const reader = new FileReader();
@@ -4221,8 +4819,11 @@
               showToast('No valid exam entries found in PDF', 'error');
               return;
             }
-            renderStagedExamReviewTable(parsed);
-            showToast(`Extracted ${parsed.length} exam slots from PDF!`);
+            renderStagedExamReviewTable(parsed, true);
+            const matchedCount = parsed.filter(ex => ex.isMatched).length;
+            showToast(matchedCount > 0
+              ? `✅ Matched ${matchedCount} course + section slots from PDF!`
+              : `Extracted ${parsed.length} exam slots from PDF!`);
           } catch(err) {
             if (statusBox) statusBox.style.display = 'none';
             showToast('Unable to parse PDF client-side', 'error');
@@ -4240,9 +4841,19 @@
         return;
       }
 
-      // Merge with existing exams or save schedule
+      const filterChk = document.getElementById('examFilterMatchedOnly');
+      const hasMatches = stagedParsedExams.some(e => e.isMatched);
+      const onlyMatched = hasMatches && (!filterChk || filterChk.checked);
+      const toSave = onlyMatched ? stagedParsedExams.filter(e => e.isMatched) : stagedParsedExams;
+
+      if (!toSave.length) {
+        showToast('No matched exams selected to save');
+        return;
+      }
+
+      // Merge with existing exams, replacing matching courseCode + date entries cleanly
       const existing = ExamManager.getAll();
-      const combined = [...stagedParsedExams];
+      const combined = [...toSave];
 
       existing.forEach(oldEx => {
         if (!combined.some(c => c.courseCode === oldEx.courseCode && c.date === oldEx.date)) {
@@ -4258,7 +4869,7 @@
       closeSheet('sheetExamPdf');
       openPlannerSubtab('exam');
       updateLiveCountdowns();
-      showToast('💾 Saved exams to Planner!');
+      showToast(`💾 Saved ${toSave.length} exam(s) to Planner!`);
     }
 
     // ------------------------------------------------------------
@@ -5356,6 +5967,10 @@
     window.renderAssignmentsList = renderAssignmentsList;
     window.renderSemesterProgressWidget = renderSemesterProgressWidget;
     window.removeStagedExamRow = removeStagedExamRow;
+    window.deleteExamItem = deleteExamItem;
+    window.handleExamPdfUpload = handleExamPdfUpload;
+    window.saveExtractedExamSchedule = saveExtractedExamSchedule;
+    window.renderStagedExamReviewTable = renderStagedExamReviewTable;
     window.saveStore = saveStore;
     window.initStore = initStore;
     window.renderAll = renderAll;

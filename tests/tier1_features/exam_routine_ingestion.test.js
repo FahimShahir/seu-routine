@@ -183,4 +183,192 @@ describe('Tier 1: Feature 10 - Final Exam Routine Ingestion & Countdowns', () =>
     `);
     expect(Array.isArray(result)).toBe(true);
   });
+
+  it('10.8 should parse real .xlsx workbook with separate Section column, merged cells, and Excel serial dates', () => {
+    const XLSX = require('../../libs/xlsx.full.min.js');
+    // Registered in ums_multiline: EEE442.2, EEE447.1, EEE410.1, EEE401.1, EEE441.2
+    const registered = app.getActiveSemester().courses;
+
+    // Build realistic SEU COE Excel sheet with banner rows, merged date/time cells, and Excel date serial
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['SOUTHEAST UNIVERSITY'],
+      ['Office of the Controller of Examinations — Final Exam Routine (Fall 2026)'],
+      [],
+      ['Exam Date', 'Time Slot', 'Course Code', 'Section', 'Course Title', 'Room No'],
+      // Row 5 (index 4): Excel serial 46404 => 2027-01-17, merged down to Row 6
+      [{ t: 'n', v: 46404, z: 'dd/mm/yyyy' }, '10:00 AM - 12:00 PM', 'EEE 447', '1', 'Nano Electronic Devices', 'PC-422'],
+      [null, null, 'EEE 447', '2', 'Nano Electronic Devices', 'PC-423'],
+      ['18/01/2027', '02.00 PM - 04.00 PM', 'EEE442', '02', 'Optoelectronics Laboratory', 'PC-211'],
+      ['18/01/2027', '02.00 PM - 04.00 PM', 'EEE442', '1', 'Optoelectronics Laboratory', 'PC-210'],
+      ['19-Jan-2027', '10:00 AM - 12:00 PM', 'EEE410.1', '', 'Green Power and Energy', 'PC-312']
+    ]);
+
+    ws['!merges'] = [
+      { s: { r: 4, c: 0 }, e: { r: 5, c: 0 } }, // Merge Exam Date across row 5-6
+      { s: { r: 4, c: 1 }, e: { r: 5, c: 1 } }  // Merge Time Slot across row 5-6
+    ];
+
+    XLSX.utils.book_append_sheet(wb, ws, 'Final Exam');
+    const xlsxBytes = Array.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+
+    const parsed = app.eval(`
+      ExamParser.parseXlsx(new Uint8Array(${JSON.stringify(xlsxBytes)}).buffer, ${JSON.stringify(registered)})
+    `);
+
+    expect(Array.isArray(parsed)).toBe(true);
+    expect(parsed.length).toBe(5);
+
+    // Merged cell date + time must carry to row 6, and Excel serial 46404 -> 2027-01-17
+    const eee447Sec1 = parsed.find(e => e.baseCode === 'EEE447' && e.section === '1');
+    const eee447Sec2 = parsed.find(e => e.baseCode === 'EEE447' && e.section === '2');
+    expect(eee447Sec1).toBeDefined();
+    expect(eee447Sec1.date).toBe('2027-01-17');
+    expect(eee447Sec1.startTime).toBe('10:00');
+    expect(eee447Sec1.isMatched).toBe(true);
+
+    // EEE447 Sec 2 is NOT enrolled (student has Sec 1), must NOT match!
+    expect(eee447Sec2).toBeDefined();
+    expect(eee447Sec2.date).toBe('2027-01-17');
+    expect(eee447Sec2.startTime).toBe('10:00');
+    expect(eee447Sec2.isMatched).toBe(false);
+    expect(eee447Sec2.sameCourseDiffSec).toBe(true);
+
+    // Leading zero "02" normalizes to "2" and matches EEE442.2, while Sec 1 does not
+    const eee442Sec2 = parsed.find(e => e.baseCode === 'EEE442' && e.section === '2');
+    const eee442Sec1 = parsed.find(e => e.baseCode === 'EEE442' && e.section === '1');
+    expect(eee442Sec2).toBeDefined();
+    expect(eee442Sec2.isMatched).toBe(true);
+    expect(eee442Sec2.startTime).toBe('14:00');
+    expect(eee442Sec2.endTime).toBe('16:00');
+    expect(eee442Sec1.isMatched).toBe(false);
+    expect(eee442Sec1.sameCourseDiffSec).toBe(true);
+
+    // Named month "19-Jan-2027" must convert to exact 2027-01-19 without UTC off-by-1 shift
+    const eee410 = parsed.find(e => e.baseCode === 'EEE410');
+    expect(eee410).toBeDefined();
+    expect(eee410.date).toBe('2027-01-19');
+    expect(eee410.isMatched).toBe(true);
+  });
+
+  it('10.9 should detect multi-section cells (comma, range, ALL) & inline section tags accurately', () => {
+    const XLSX = require('../../libs/xlsx.full.min.js');
+    const registered = app.getActiveSemester().courses; // EEE441.2, EEE401.1, EEE447.1
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['Date', 'Start', 'End', 'Course', 'Sec', 'Room'],
+      ['20/01/2027', { t: 'n', v: 10 / 24, z: 'hh:mm' }, { t: 'n', v: 12 / 24, z: 'hh:mm' }, 'EEE441', '1-3', 'PC-408'],
+      ['21/01/2027', '10:00 AM', '12:00 PM', 'EEE 401 (Sec 1)', '', 'PC-417'],
+      ['22/01/2027', '10:00 AM', '12:00 PM', 'EEE447', '2, 3', 'PC-429'],
+      ['23/01/2027', '02:00 PM', '04:00 PM', 'CSE101', 'All', 'PC-301']
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+    const xlsxBytes = Array.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+
+    const parsed = app.eval(`
+      ExamParser.parseXlsx(new Uint8Array(${JSON.stringify(xlsxBytes)}).buffer, ${JSON.stringify(registered)})
+    `);
+
+    const eee441 = parsed.find(e => e.baseCode === 'EEE441');
+    expect(eee441.isMatched).toBe(true);
+    expect(eee441.courseCode).toBe('EEE441.2');
+    expect(eee441.startTime).toBe('10:00');
+    expect(eee441.endTime).toBe('12:00');
+
+    const eee401 = parsed.find(e => e.baseCode === 'EEE401');
+    expect(eee401.isMatched).toBe(true);
+    expect(eee401.courseCode).toBe('EEE401.1');
+
+    // EEE447 listed only for sections "2, 3" -> student is in section "1" -> MUST NOT MATCH
+    const eee447 = parsed.find(e => e.baseCode === 'EEE447');
+    expect(eee447.isMatched).toBe(false);
+    expect(eee447.sameCourseDiffSec).toBe(true);
+
+    // CSE101 is not enrolled even with "All"
+    const cse101 = parsed.find(e => e.baseCode === 'CSE101');
+    expect(cse101.isMatched).toBe(false);
+  });
+
+  it('10.10 should parse multi-sheet XLSX and headerless/banner-row XLSX sheets cleanly', () => {
+    const XLSX = require('../../libs/xlsx.full.min.js');
+    const registered = app.getActiveSemester().courses;
+
+    const wb = XLSX.utils.book_new();
+    const ws1 = XLSX.utils.aoa_to_sheet([
+      ['Course Code', 'Sec', 'Date', 'Time', 'Room'],
+      ['EEE447', '1', '17/01/2027', '10:00 AM - 12:00 PM', 'PC-422']
+    ]);
+    // Sheet 2 uses banner rows without column headers (fallback to parseText)
+    const ws2 = XLSX.utils.aoa_to_sheet([
+      ['Date: 21/01/2027'],
+      ['Slot 1: 10:00 AM - 12:00 PM'],
+      ['EEE 401 (VLSI I) Sec: 1 Room: PC-417'],
+      ['EEE 441 (Optoelectronics) Sec: 2 Room: PC-408']
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws1, 'Day 1');
+    XLSX.utils.book_append_sheet(wb, ws2, 'Day 2');
+
+    const xlsxBytes = Array.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+    const parsed = app.eval(`
+      ExamParser.parseXlsx(new Uint8Array(${JSON.stringify(xlsxBytes)}).buffer, ${JSON.stringify(registered)})
+    `);
+
+    expect(parsed.length).toBe(3);
+    expect(parsed.every(e => e.isMatched)).toBe(true);
+    expect(parsed.some(e => e.courseCode === 'EEE447.1' && e.date === '2027-01-17')).toBe(true);
+    expect(parsed.some(e => e.courseCode === 'EEE401.1' && e.date === '2027-01-21')).toBe(true);
+    expect(parsed.some(e => e.courseCode === 'EEE441.2' && e.date === '2027-01-21')).toBe(true);
+  });
+
+  it('10.11 should filter saved exams to matched course+section entries and update live countdown strip', () => {
+    const XLSX = require('../../libs/xlsx.full.min.js');
+    const registered = app.getActiveSemester().courses;
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['Course Code', 'Section', 'Date', 'Time', 'Room'],
+      ['EEE447', '1', '17/01/2027', '10:00 AM - 12:00 PM', 'PC-422'],
+      ['EEE447', '2', '17/01/2027', '10:00 AM - 12:00 PM', 'PC-423'],
+      ['CSE101', '1', '18/01/2027', '10:00 AM - 12:00 PM', 'PC-301'],
+      ['EEE401', '1', '21/01/2027', '10:00 AM - 12:00 PM', 'PC-417']
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws, 'Exams');
+    const xlsxBytes = Array.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+
+    app.setMockTime(new Date(2027, 0, 10, 10, 0, 0, 0));
+
+    app.eval(`
+      const parsed = ExamParser.parseXlsx(new Uint8Array(${JSON.stringify(xlsxBytes)}).buffer, ${JSON.stringify(registered)});
+      renderStagedExamReviewTable(parsed, true);
+      saveExtractedExamSchedule();
+    `);
+
+    // Only the 2 exact course+section matches (EEE447.1 and EEE401.1) must be saved!
+    const saved = app.eval('ExamManager.getAll()');
+    expect(saved.length).toBe(2);
+    expect(saved.some(e => e.courseCode === 'EEE447.1')).toBe(true);
+    expect(saved.some(e => e.courseCode === 'EEE401.1')).toBe(true);
+    expect(saved.some(e => e.courseCode === 'EEE447.2')).toBe(false);
+    expect(saved.some(e => e.courseCode === 'CSE101.1')).toBe(false);
+
+    // Live countdown strip must display valid short string, not "undefined"
+    const stripTime = app.query('#stripNextExamTime').textContent;
+    const dashCd = app.query('#dashExamCountdown').textContent;
+    expect(stripTime).not.toBe('');
+    expect(stripTime).not.toBe('undefined');
+    expect(dashCd).not.toBe('undefined');
+    expect(dashCd).toMatch(/07d/);
+  });
+
+  it('10.12 should handle corrupted or empty XLSX buffers safely without crashing', () => {
+    const emptyRes = app.eval('ExamParser.parseXlsx(new ArrayBuffer(0), [])');
+    expect(Array.isArray(emptyRes)).toBe(true);
+    expect(emptyRes.length).toBe(0);
+
+    const badBytes = Array.from(Buffer.from('not a valid xlsx file at all'));
+    const badRes = app.eval(`ExamParser.parseXlsx(new Uint8Array(${JSON.stringify(badBytes)}).buffer, [])`);
+    expect(Array.isArray(badRes)).toBe(true);
+    expect(badRes.length).toBe(0);
+  });
 });
