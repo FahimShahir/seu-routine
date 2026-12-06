@@ -400,9 +400,15 @@ describe('Tier 1: Feature 10 - Final Exam Routine Ingestion & Countdowns', () =>
 
     const card = app.query('#homeNextExamCard');
     expect(card.className).not.toContain('hidden');
+    expect(card.style.display).toBe('block');
     expect(app.query('#homeNextExamMeta').textContent).toContain('9:30 AM');
     expect(app.query('#homeNextExamCountdown').textContent).toContain('12:00:00');
     expect(app.query('#stripNextExamMeta').textContent).toContain('9:30 AM');
+
+    // Yearless Jan date evaluated in December 2026 must roll forward to Jan 2027
+    app.setMockTime(new Date(2026, 11, 6, 11, 0, 0, 0));
+    const rolledDate = app.eval('normalizeExamDateStr("17-Jan")');
+    expect(rolledDate).toBe('2027-01-17');
 
     // Ongoing exam: Jan 17, 2027 10:00 AM (during 9:30 AM - 11:30 AM)
     app.setMockTime(new Date(2027, 0, 17, 10, 0, 0, 0));

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'seu-routine-cache-v32';
+const CACHE_NAME = 'seu-routine-cache-v33';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -41,7 +41,7 @@ self.addEventListener('fetch', event => {
   // Network-first strategy for navigation / HTML pages
   if (event.request.mode === 'navigate' || event.request.headers.get('accept')?.includes('text/html')) {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-cache' })
         .then(networkResponse => {
           if (networkResponse && networkResponse.status === 200) {
             const copy = networkResponse.clone();
